@@ -6,9 +6,14 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-from scipy.ndimage import gaussian_filter, maximum_filter
+from scipy.ndimage import gaussian_filter
 
 from .config import SearchConfig
+
+try:
+    cv2.ocl.setUseOpenCL(False)
+except Exception:
+    pass
 
 
 @dataclass
@@ -79,8 +84,8 @@ def _estimate_background_lab_plane(
     # Build 12x12x12 quantized LAB background likelihood table (handles multi-tone wood/speckled tables)
     bins = 12
     q_b = np.clip((border_vals / 256.0 * bins).astype(np.int32), 0, bins - 1)
-    hist_3d = np.zeros((bins, bins, bins), dtype=np.float32)
-    np.add.at(hist_3d, (q_b[:, 0], q_b[:, 1], q_b[:, 2]), 1.0)
+    flat_idx = (q_b[:, 0] * bins + q_b[:, 1]) * bins + q_b[:, 2]
+    hist_3d = np.bincount(flat_idx, minlength=bins * bins * bins).astype(np.float32).reshape(bins, bins, bins)
     hist_3d = gaussian_filter(hist_3d, sigma=0.75)
     hist_3d /= max(1e-6, float(hist_3d.max()))
 
@@ -97,39 +102,69 @@ def _build_foreground_mask(
 ) -> np.ndarray:
     """Segment products from uniform, shadowed, or cluttered backgrounds using LAB plane, histogram, and edges."""
     h, w = bgr.shape[:2]
-    # 5x5 median suppresses table wood grain / speckle noise; 3x3 preserves sharp carton outlines for edges
-    blur = cv2.GaussianBlur(cv2.medianBlur(bgr, 5), (5, 5), 0)
+    # Run smooth color/LAB/histogram saliency at 0.5x on large images (~4x faster) while keeping crisp full-res Scharr edges
+    if max(h, w) > 540:
+        sh, sw = max(64, h // 2), max(64, w // 2)
+        color_src = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA)
+        bg_boxes_sal = (
+            [(x1 // 2, y1 // 2, max(x1 // 2 + 1, x2 // 2), max(y1 // 2 + 1, y2 // 2)) for x1, y1, x2, y2 in bg_boxes_work]
+            if bg_boxes_work
+            else None
+        )
+        blur = cv2.GaussianBlur(cv2.medianBlur(color_src, 3), (3, 3), 0)
+        grad_small_k = 3
+    else:
+        sh, sw = h, w
+        color_src = bgr
+        bg_boxes_sal = bg_boxes_work
+        blur = cv2.GaussianBlur(cv2.medianBlur(color_src, 5), (5, 5), 0)
+        grad_small_k = 3
+
     lab = cv2.cvtColor(blur, cv2.COLOR_BGR2LAB).astype(np.float32)
     hsv = cv2.cvtColor(blur, cv2.COLOR_BGR2HSV).astype(np.float32)
 
-    bg_plane, bg_mad, bg_prob, bg_chroma_med = _estimate_background_lab_plane(lab, bg_boxes_work=bg_boxes_work)
-    dL = np.abs(lab[:, :, 0] - bg_plane[:, :, 0]) / max(8.0, float(bg_mad[0]) * 1.45)
-    da = np.abs(lab[:, :, 1] - bg_plane[:, :, 1]) / max(4.5, float(bg_mad[1]) * 1.35)
-    db = np.abs(lab[:, :, 2] - bg_plane[:, :, 2]) / max(4.5, float(bg_mad[2]) * 1.35)
+    bg_plane, bg_mad, bg_prob, bg_chroma_med = _estimate_background_lab_plane(lab, bg_boxes_work=bg_boxes_sal)
+    dL = np.abs(lab[:, :, 0] - bg_plane[:, :, 0]) / min(24.0, max(8.0, float(bg_mad[0]) * 1.45))
+    da = np.abs(lab[:, :, 1] - bg_plane[:, :, 1]) / min(16.0, max(4.5, float(bg_mad[1]) * 1.35))
+    db = np.abs(lab[:, :, 2] - bg_plane[:, :, 2]) / min(16.0, max(4.5, float(bg_mad[2]) * 1.35))
 
-    gray = cv2.cvtColor(cv2.GaussianBlur(cv2.medianBlur(bgr, 3), (3, 3), 0), cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(cv2.GaussianBlur(cv2.medianBlur(bgr, grad_small_k), (3, 3), 0), cv2.COLOR_BGR2GRAY)
     gx = cv2.Scharr(gray, cv2.CV_32F, 1, 0)
     gy = cv2.Scharr(gray, cv2.CV_32F, 0, 1)
     grad = cv2.magnitude(gx, gy)
-    grad_u8 = np.clip((grad / max(1.0, float(np.percentile(grad, 98)))) * 255.0, 0, 255).astype(np.uint8)
+    grad_ref = max(1.0, float(np.percentile(grad[::2, ::2], 98)))
+    grad_u8 = np.clip((grad / grad_ref) * 255.0, 0, 255).astype(np.uint8)
+    grad_u8_s = cv2.resize(grad_u8, (sw, sh), interpolation=cv2.INTER_AREA) if (sh, sw) != (h, w) else grad_u8
 
     chroma_dist = np.sqrt(da * da + db * db)
     obj_chroma_mag = np.hypot(lab[:, :, 1] - 128.0, lab[:, :, 2] - 128.0)
-    chroma_lift = np.where(chroma_dist >= 1.6, np.maximum(0.0, (obj_chroma_mag - bg_chroma_med) / 14.0), 0.0)
+    chroma_lift = np.where(
+        (chroma_dist >= 1.5) | (obj_chroma_mag >= max(14.0, bg_chroma_med + 6.0)),
+        np.maximum(0.0, (obj_chroma_mag - bg_chroma_med) / 14.0),
+        0.0,
+    )
     is_dark_shadow = (
         (lab[:, :, 0] < bg_plane[:, :, 0] - 12.0)
         & (chroma_dist < 2.2)
         & (hsv[:, :, 1] < 65.0)
-        & (grad_u8 < 75)
+        & (grad_u8_s < 75)
     )
     hist_novelty = (1.0 - bg_prob) * 2.5
-    saliency = 0.72 * chroma_dist + 0.35 * dL + 0.48 * hist_novelty + 0.28 * chroma_lift
-    saliency[is_dark_shadow] *= 0.28
+    saliency_s = 0.72 * chroma_dist + 0.35 * dL + 0.48 * hist_novelty + 0.28 * chroma_lift
+    saliency_s[is_dark_shadow] *= 0.28
 
-    sal_u8 = np.clip((saliency / max(1.0, float(np.percentile(saliency, 99)))) * 255.0, 0, 255).astype(np.uint8)
-    otsu_val, mask_sal = cv2.threshold(sal_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    sal_ref = max(1.0, float(np.percentile(saliency_s, 99)))
+    sal_u8_s = np.clip((saliency_s / sal_ref) * 255.0, 0, 255).astype(np.uint8)
+    otsu_val, mask_sal_s = cv2.threshold(sal_u8_s, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     if otsu_val < 22:
-        mask_sal = (saliency > 2.4).astype(np.uint8) * 255
+        mask_sal_s = (saliency_s > 2.4).astype(np.uint8) * 255
+
+    if (sh, sw) != (h, w):
+        mask_sal = cv2.resize(mask_sal_s, (w, h), interpolation=cv2.INTER_NEAREST)
+        saliency = cv2.resize(saliency_s, (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        mask_sal = mask_sal_s
+        saliency = saliency_s
 
     k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     mask_sal = cv2.morphologyEx(mask_sal, cv2.MORPH_OPEN, k_open)
@@ -174,13 +209,27 @@ def _split_component_watershed(
     peak_rel_thresh: float,
 ) -> list[np.ndarray]:
     """Separate touching items via color+dark-crease seam-attenuated distance transform + watershed."""
-    h, w = comp_mask.shape
-    dist = cv2.distanceTransform(comp_mask, cv2.DIST_L2, 5)
+    h_full, w_full = comp_mask.shape
+    max_side = max(h_full, w_full)
+    if max_side > 300:
+        ws = 300.0 / float(max_side)
+        w, h = max(24, int(round(w_full * ws))), max(24, int(round(h_full * ws)))
+        mask_s = cv2.resize(comp_mask, (w, h), interpolation=cv2.INTER_NEAREST)
+        bgr_s = cv2.resize(comp_bgr, (w, h), interpolation=cv2.INTER_AREA)
+        peak_dist_s = max(6, int(round(min_peak_dist_px * ws)))
+    else:
+        ws = 1.0
+        w, h = w_full, h_full
+        mask_s = comp_mask
+        bgr_s = comp_bgr
+        peak_dist_s = min_peak_dist_px
+
+    dist = cv2.distanceTransform(mask_s, cv2.DIST_L2, 5)
     max_d = float(dist.max())
-    if max_d < 6.0:
+    if max_d < 6.0 * ws:
         return [comp_mask]
 
-    lab_u8 = cv2.cvtColor(cv2.GaussianBlur(comp_bgr, (5, 5), 0), cv2.COLOR_BGR2LAB)
+    lab_u8 = cv2.cvtColor(cv2.GaussianBlur(bgr_s, (5, 5), 0), cv2.COLOR_BGR2LAB)
     lab = lab_u8.astype(np.float32)
     grad_sq = np.zeros((h, w), dtype=np.float32)
     for ch_idx, w_ch in [(0, 0.7), (1, 1.4), (2, 1.4)]:
@@ -193,7 +242,7 @@ def _split_component_watershed(
     bh = cv2.morphologyEx(lab_u8[:, :, 0], cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
     seam_cue = color_grad + bh.astype(np.float32) * 2.4
 
-    eroded = cv2.erode(comp_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    eroded = cv2.erode(mask_s, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
     if np.any(eroded > 0):
         internal_seam = seam_cue * (eroded > 0).astype(np.float32)
         g_ref = float(np.percentile(internal_seam[eroded > 0], 96))
@@ -206,9 +255,10 @@ def _split_component_watershed(
         dist_seamed = dist
 
     dist_smooth = cv2.GaussianBlur(dist_seamed, (5, 5), 1.2)
-    fp_size = max(7, min_peak_dist_px | 1)
-    peak_floor = max(3.0, min(peak_rel_thresh * float(dist_smooth.max()), 0.68 * float(min_peak_dist_px)))
-    local_max = (dist_smooth == maximum_filter(dist_smooth, size=fp_size)) & (dist_smooth >= peak_floor)
+    fp_size = max(7, peak_dist_s | 1)
+    peak_floor = max(3.0 * ws, min(peak_rel_thresh * float(dist_smooth.max()), 0.68 * float(peak_dist_s)))
+    dilated_dist = cv2.dilate(dist_smooth, np.ones((fp_size, fp_size), np.uint8))
+    local_max = (dist_smooth == dilated_dist) & (dist_smooth >= peak_floor)
 
     num_p, _lbl, _st, centroids = cv2.connectedComponentsWithStats(local_max.astype(np.uint8))
     raw_peaks = [centroids[i] for i in range(1, num_p)]
@@ -231,7 +281,7 @@ def _split_component_watershed(
     ):
         cand_pt = (float(cx), float(cy))
         if all(
-            ((cx - px) ** 2 + (cy - py) ** 2) >= (min_peak_dist_px * 0.85) ** 2
+            ((cx - px) ** 2 + (cy - py) ** 2) >= (peak_dist_s * 0.85) ** 2
             and _has_real_valley(cand_pt, (px, py))
             for px, py in peaks
         ):
@@ -241,9 +291,9 @@ def _split_component_watershed(
         return [comp_mask]
 
     markers = np.zeros((h, w), dtype=np.int32)
-    certain_bg = cv2.dilate(comp_mask, np.ones((5, 5), np.uint8), iterations=1) == 0
+    certain_bg = cv2.dilate(mask_s, np.ones((5, 5), np.uint8), iterations=1) == 0
     markers[certain_bg] = 1
-    seed_r = max(3, min(7, min_peak_dist_px // 4))
+    seed_r = max(3, min(7, peak_dist_s // 4))
     for idx, (px, py) in enumerate(peaks, start=2):
         cv2.circle(markers, (int(round(px)), int(round(py))), seed_r, idx, -1)
 
@@ -251,9 +301,14 @@ def _split_component_watershed(
     topo = cv2.merge([grad_u8, grad_u8, grad_u8])
     cv2.watershed(topo, markers)
 
+    if ws < 1.0:
+        markers_full = cv2.resize(markers.astype(np.int32), (w_full, h_full), interpolation=cv2.INTER_NEAREST)
+    else:
+        markers_full = markers
+
     parts: list[np.ndarray] = []
     for idx in range(2, len(peaks) + 2):
-        part = ((markers == idx) & (comp_mask > 0)).astype(np.uint8) * 255
+        part = ((markers_full == idx) & (comp_mask > 0)).astype(np.uint8) * 255
         if int(np.count_nonzero(part)) >= min_sub_area:
             parts.append(part)
 
@@ -269,12 +324,23 @@ def build_candidate_from_mask(
     min_area_px: int,
     max_area_px: int,
     min_solidity: float,
+    crop_offset: tuple[int, int] | None = None,
+    crop_mask: np.ndarray | None = None,
 ) -> CandidateRegion | None:
     """Validate and convert a binary working mask into a CandidateRegion."""
-    cnts, _ = cv2.findContours(mask_work, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not cnts:
-        return None
-    sc = max(cnts, key=cv2.contourArea)
+    if crop_mask is not None and crop_offset is not None:
+        ox_off, oy_off = crop_offset
+        cnts, _ = cv2.findContours(crop_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cnts:
+            return None
+        sc = max(cnts, key=cv2.contourArea).copy()
+        sc[:, 0, 0] += ox_off
+        sc[:, 0, 1] += oy_off
+    else:
+        cnts, _ = cv2.findContours(mask_work, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cnts:
+            return None
+        sc = max(cnts, key=cv2.contourArea)
     s_area = int(cv2.contourArea(sc))
     if s_area < min_area_px or s_area > max_area_px:
         return None
@@ -399,6 +465,8 @@ def extract_candidate_regions(
                 min_area_px=min_area_px,
                 max_area_px=max_area_px,
                 min_solidity=config.min_solidity,
+                crop_offset=(x0, y0),
+                crop_mask=sm,
             )
             if cand is not None:
                 candidates.append(cand)

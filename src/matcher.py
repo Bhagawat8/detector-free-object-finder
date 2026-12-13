@@ -73,15 +73,26 @@ def _compare_descriptors(
 ) -> tuple[float, float, float, float]:
     """Compare two classical region descriptors -> (total_score, color_s, tex_s, shape_s)."""
     hue_sim = _bhattacharyya_sim(cand.hue_hist, proto.hue_hist)
-    da = cand.lab_ab_med[0] - proto.lab_ab_med[0]
-    db = cand.lab_ab_med[1] - proto.lab_ab_med[1]
+    ca, cb = cand.lab_ab_med
+    pa, pb = proto.lab_ab_med
+    da = ca - pa
+    db = cb - pb
     lab_dist = math.hypot(da, db)
     lab_sim = math.exp(-lab_dist / 36.0)
+
+    proto_chroma = math.hypot(pa, pb)
+    cand_chroma = math.hypot(ca, cb)
 
     # Low-saturation items (white cartons / gray steel) have noisy hue; lean on LAB + edge structure
     if cand.mean_sat < 0.16 and proto.mean_sat < 0.16:
         color_s = 0.20 * hue_sim + 0.80 * lab_sim
     else:
+        # Illumination-shadow chroma direction invariance: shadowed SKUs dim radially along (a*, b*) ray
+        if cand_chroma >= 10.0 and proto_chroma >= 10.0 and cand_chroma >= 0.28 * proto_chroma:
+            cos_ab = max(0.0, (ca * pa + cb * pb) / (cand_chroma * proto_chroma))
+            lab_sim = max(lab_sim, 0.45 * lab_sim + 0.55 * (cos_ab * cos_ab))
+            h_p = 0.18 * np.roll(proto.hue_hist, 1) + 0.64 * proto.hue_hist + 0.18 * np.roll(proto.hue_hist, -1)
+            hue_sim = max(hue_sim, _bhattacharyya_sim(cand.hue_hist, h_p))
         color_s = 0.45 * hue_sim + 0.55 * lab_sim
 
     tex_cos = _cosine_sim(cand.texture_vec, proto.texture_vec)
@@ -100,10 +111,8 @@ def _compare_descriptors(
         wc, wt, ws = d_cfg.color_weight, d_cfg.texture_weight, d_cfg.shape_weight
 
     # Guard against dull metal rails / gray highlights falsely matching vibrant colored prototypes
-    proto_chroma = math.hypot(proto.lab_ab_med[0], proto.lab_ab_med[1])
-    cand_chroma = math.hypot(cand.lab_ab_med[0], cand.lab_ab_med[1])
-    if feature_profile != "shape_texture" and proto_chroma >= 14.0 and cand_chroma < min(10.0, proto_chroma * 0.45):
-        chroma_gate = max(0.35, cand_chroma / max(1e-3, 0.50 * proto_chroma))
+    if feature_profile != "shape_texture" and proto_chroma >= 14.0 and cand_chroma < min(9.0, proto_chroma * 0.28):
+        chroma_gate = max(0.35, cand_chroma / max(1e-3, 0.45 * proto_chroma))
         color_s *= chroma_gate
 
     w_sum = max(1e-6, wc + wt + ws)
@@ -151,12 +160,14 @@ def match_one_shot(
 
         total, c_s, t_s, s_s = best_scores
         if best_proto is not None:
-            # Soft physical area and aspect consistency checks filter out rail slivers & background patches
+            # Soft physical area and aspect consistency checks filter out rail slivers, fruit stickers & background patches
             cand_ar = float(desc.shape_vec[3])
             proto_ar = float(best_proto.descriptor.shape_vec[3])
             if proto_ar > 1e-4 and cand_ar > 0.0:
                 scale_ratio = cand_ar / proto_ar
-                if scale_ratio < 0.12 or scale_ratio > 6.5:
+                if scale_ratio < 0.22:
+                    total *= 0.62 if scale_ratio < 0.16 else 0.76
+                elif scale_ratio > 6.5:
                     total *= 0.72
             cand_aspect = float(desc.shape_vec[2])
             proto_aspect = float(best_proto.descriptor.shape_vec[2])

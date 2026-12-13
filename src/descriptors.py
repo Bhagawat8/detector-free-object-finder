@@ -10,6 +10,11 @@ import numpy as np
 from .config import DescriptorConfig
 from .region_search import CandidateRegion
 
+try:
+    cv2.ocl.setUseOpenCL(False)
+except Exception:
+    pass
+
 
 def _build_riu2_lbp_lut() -> np.ndarray:
     """Precompute 256->10 lookup table for 8-neighbor rotation-invariant uniform LBP."""
@@ -65,15 +70,15 @@ class RegionDescriptor:
     orb_descs: np.ndarray | None = None
 
 
-_SHARED_ORB = cv2.ORB_create(nfeatures=600, fastThreshold=12)
+_SHARED_ORB = cv2.ORB_create(nfeatures=500, fastThreshold=16)
+_PATCH_ORB = cv2.ORB_create(nfeatures=96, fastThreshold=16)
 
 
 def extract_orb_patch(gray_crop: np.ndarray, mask_crop: np.ndarray | None = None) -> np.ndarray | None:
     """Extract classical ORB descriptors inside a cropped object patch (rotation-invariant local features)."""
     if gray_crop.size == 0 or min(gray_crop.shape[:2]) < 18:
         return None
-    patch_orb = cv2.ORB_create(nfeatures=96, fastThreshold=12)
-    _kps, descs = patch_orb.detectAndCompute(gray_crop, mask_crop)
+    _kps, descs = _PATCH_ORB.detectAndCompute(gray_crop, mask_crop)
     if descs is None or len(descs) < 4:
         return None
     return descs
@@ -104,8 +109,8 @@ def compute_region_descriptor(
         if precomputed_grad is None:
             gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
             gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
-            grad_mag = cv2.magnitude(gx, gy)
-            grad_ang = np.degrees(np.arctan2(gy, gx)) % 180.0
+            grad_mag, grad_ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
+            grad_ang = np.mod(grad_ang, 180.0)
         else:
             grad_mag, grad_ang = precomputed_grad
     else:
@@ -138,8 +143,10 @@ def compute_region_descriptor(
     b_vals = lab[:, :, 2][valid_color].astype(np.float32) - 128.0
     med_a = float(np.median(a_vals))
     med_b = float(np.median(b_vals))
-    iqr_a = float(np.percentile(a_vals, 75) - np.percentile(a_vals, 25))
-    iqr_b = float(np.percentile(b_vals, 75) - np.percentile(b_vals, 25))
+    aq25, aq75 = np.percentile(a_vals, (25, 75))
+    bq25, bq75 = np.percentile(b_vals, (25, 75))
+    iqr_a = float(aq75 - aq25)
+    iqr_b = float(bq75 - bq25)
     lab_angle = float(np.degrees(np.arctan2(med_b, med_a)))
     chroma_mag = float(np.hypot(med_a, med_b)) / 90.0
     mean_sat = float(np.mean(s_vals))
@@ -213,31 +220,46 @@ def describe_candidates(
     work_bgr: np.ndarray,
     candidates: list[CandidateRegion],
     config: DescriptorConfig,
+    compute_orb: bool = True,
+    precomputed_hsv: np.ndarray | None = None,
+    precomputed_lab: np.ndarray | None = None,
+    precomputed_gray: np.ndarray | None = None,
 ) -> list[RegionDescriptor]:
     """Batch-extract classical descriptors across all candidate regions reusing image transforms."""
     if not candidates:
         return []
-    hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
-    lab = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
-    gray = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
-    lbp = _compute_lbp_map(gray)
-    lap = np.abs(cv2.Laplacian(gray, cv2.CV_32F, ksize=3))
-    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
-    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
-    grad_mag = cv2.magnitude(gx, gy)
-    grad_ang = np.degrees(np.arctan2(gy, gx)) % 180.0
-    total_px = float(work_bgr.shape[0] * work_bgr.shape[1])
+    wh, ww = work_bgr.shape[:2]
+    total_px = float(wh * ww)
+    crop_area_sum = sum((min(ww, c.bbox_work[2] + 6) - max(0, c.bbox_work[0] - 6)) * (min(wh, c.bbox_work[3] + 6) - max(0, c.bbox_work[1] - 6)) for c in candidates)
+    dense_scene = crop_area_sum >= 0.55 * total_px
 
-    # Run ORB once on full working image (fast CPU vector extraction) instead of per-patch
-    img_kps, img_descs = _SHARED_ORB.detectAndCompute(gray, None)
-    if img_kps and img_descs is not None and len(img_kps) > 0:
-        kp_pts = np.array([kp.pt for kp in img_kps], dtype=np.float32)
+    hsv = precomputed_hsv if precomputed_hsv is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
+    lab = precomputed_lab if precomputed_lab is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
+    gray = precomputed_gray if precomputed_gray is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+
+    if dense_scene:
+        lbp = _compute_lbp_map(gray)
+        lap = np.abs(cv2.Laplacian(gray, cv2.CV_32F, ksize=3))
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        grad_mag, grad_ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
+        grad_ang = np.mod(grad_ang, 180.0)
+    else:
+        lbp = lap = grad_mag = grad_ang = None
+
+    # Run ORB only when 1-shot prototypes contain keypoints (zero cost in unsupervised/plain-SKU runs)
+    if compute_orb:
+        img_kps, img_descs = _SHARED_ORB.detectAndCompute(gray, None)
+        if img_kps and img_descs is not None and len(img_kps) > 0:
+            kp_pts = np.array([kp.pt for kp in img_kps], dtype=np.float32)
+        else:
+            kp_pts = None
+            img_descs = None
     else:
         kp_pts = None
         img_descs = None
 
     out: list[RegionDescriptor] = []
-    wh, ww = work_bgr.shape[:2]
     for cand in candidates:
         bx1, by1, bx2, by2 = cand.bbox_work
         pad = 6
@@ -254,9 +276,9 @@ def describe_candidates(
             config=config,
             precomputed_hsv=hsv[cy0:cy1, cx0:cx1],
             precomputed_lab=lab[cy0:cy1, cx0:cx1],
-            precomputed_lbp=lbp[cy0:cy1, cx0:cx1],
-            precomputed_lap=lap[cy0:cy1, cx0:cx1],
-            precomputed_grad=(grad_mag[cy0:cy1, cx0:cx1], grad_ang[cy0:cy1, cx0:cx1]),
+            precomputed_lbp=lbp[cy0:cy1, cx0:cx1] if lbp is not None else None,
+            precomputed_lap=lap[cy0:cy1, cx0:cx1] if lap is not None else None,
+            precomputed_grad=(grad_mag[cy0:cy1, cx0:cx1], grad_ang[cy0:cy1, cx0:cx1]) if grad_mag is not None and grad_ang is not None else None,
         )
         if kp_pts is not None and img_descs is not None:
             in_box = (

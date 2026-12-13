@@ -10,22 +10,13 @@ from fastapi.testclient import TestClient
 import numpy as np
 
 TASK2_ROOT = Path(__file__).resolve().parents[1]
-REPO_ROOT = TASK2_ROOT.parent
+if str(TASK2_ROOT) not in sys.path:
+    sys.path.insert(0, str(TASK2_ROOT))
 
-try:
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
-    from task2_zero_shot_finder.run_server import create_app
-    from task2_zero_shot_finder.src.config import load_config
-    from task2_zero_shot_finder.src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
-    from task2_zero_shot_finder.src.synthetic_photo import _draw_textured_fruit, generate_apples_oranges_photo
-except ImportError:
-    if str(TASK2_ROOT) not in sys.path:
-        sys.path.insert(0, str(TASK2_ROOT))
-    from run_server import create_app
-    from src.config import load_config
-    from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
-    from src.synthetic_photo import _draw_textured_fruit, generate_apples_oranges_photo
+from run_server import create_app  # noqa: E402
+from src.config import load_config  # noqa: E402
+from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec  # noqa: E402
+from src.synthetic_photo import _draw_textured_fruit, generate_apples_oranges_photo  # noqa: E402
 
 
 def test_no_neural_detector_dependencies() -> None:

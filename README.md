@@ -4,7 +4,21 @@ Zero-training, 100% classical computer vision object finder built for newly arri
 
 > **Strict Rule Compliance:** Contains **zero** neural object detectors or foundation models (no YOLO, SSD, Faster R-CNN, DETR, SAM, Grounding DINO, OWL-ViT, VLMs, PyTorch, Transformers, or ONNX). Only OpenCV, NumPy, SciPy, Pillow, and FastAPI are used (enforced automatically in `tests/test_zero_shot_finder.py`).
 >
-> **Standalone GitHub Ready:** Every source file, web studio UI asset, sample image, output, and test required for Task 2 lives inside this folder.
+> **Standalone GitHub Ready:** Every source file, web studio UI asset, sample image, CI workflow, visual preview, and test required for Task 2 lives inside this folder.
+
+## Visual Results & Interactive Web Studio
+
+| Live FastAPI Interactive Studio (`http://127.0.0.1:8002` — `431.2 ms` warm CPU) |
+|:---:|
+| ![Guardex Detector-Free Interactive Web Studio](docs/studio_live.png) |
+
+| Unsupervised 5+5 Pairs (`10/10`) | 1-Shot Dense Market Stack (`40` items: `30 orange, 10 apple`) |
+|:---:|:---:|
+| ![Unsupervised 5+5 Fruit Touching Pairs](docs/preview_demo_5x5.jpg) | ![1-Shot Real Dense Market Stack (40 items: 30 orange, 10 apple)](docs/preview_real_stack.jpg) |
+
+| 1-Shot Factory Bottles Crop (`20` clean bottles, `0` lower rail glare) |
+|:---:|
+| ![1-Shot Real Factory Bottles (20 clean bottles, 0 rail glare)](docs/preview_real_bottles.jpg) |
 
 ## Architecture at a Glance
 
@@ -26,9 +40,9 @@ flowchart LR
 |---|---|---|
 | **Day-Zero New Products** | Interactive 1-shot reference box/patch OR unsupervised K-Means + Silhouette discovery | Zero training datasets, zero annotation delays, works the second a SKU reaches the dock |
 | **Lighting & Wood Grain** | Dual-median spatial filtering (`5x5` LAB plane + `12x12x12` border hist, `3x3` Scharr edges) | Ignores uneven tabletop brightness, shadows, and wooden plank grain without over-blurring contours |
-| **Touching & Stacked Clusters** | Black-Hat dark-crease watershed + `0.5x` pyramid 1-shot cluster splitter + class deduplication | Splits touching pairs cleanly and breaks dense fruit piles (`29 orange + 6 apple` in `1461.6 ms`) |
+| **Touching & Stacked Clusters** | Black-Hat dark-crease watershed + `0.5x` color saliency + shadow-resilient directional CIELAB chroma matching | Splits dense fruit piles & recalls deep shadowed maroon back-row apples (`40` items: `30 orange, 10 apple`) |
 | **Produce, Cartons & Logos** | Rotation-invariant 10-bin LBP + full-image ORB keypoints + multi-scale `matchTemplate` edge fallback | Matches produce peel, colorless white cartons, AND rotated printed labels with zero neural nets |
-| **Cluttered Borders & Glare** | CIELAB chroma + shape aspect glare rejection + dark-shadow chroma lift + `--bg` / UI **BG Swatch** | Suppresses dull rail reflections & slim glints (`27` clean bottles in `496.8 ms`), handles full borders |
+| **Cluttered Borders & Glare** | CIELAB chroma + shape aspect glare rejection + dark-shadow chroma lift + `--bg` / UI **BG Swatch** | Suppresses dull rail reflections & slim glints (`20` clean bottles, `0` rail glare), handles overflowing borders |
 | **Multi-Color Same SKU** | Multiple reference boxes per label + `Shape+Texture` clustering profile in UI & CLI | Groups red and green apples together (`SKU-A`) vs citrus or matches a mixed SKU via texture/shape |
 
 ## How It Works (Classical 3-Step Pipeline)
@@ -49,12 +63,14 @@ flowchart LR
 ## Repository Contents
 ```text
 task2_zero_shot_finder/
+├── .github/workflows/ci.yml                      # GitHub Actions CI: pip install, ruff check, pytest -v
 ├── config.json                                   # Search, descriptor weights & matcher thresholds
 ├── objective.txt                                 # Project specification & business constraints
 ├── requirements.txt                              # Standalone Task 2 classical-only dependencies
 ├── run_cli.py                                    # Standalone CLI for image labeling + JSON export
 ├── benchmark.py                                  # Quantitative latency & scenario accuracy benchmark
 ├── run_server.py                                 # FastAPI Interactive Web Studio
+├── docs/                                         # Studio UI screenshot & annotated output previews
 ├── src/
 │   ├── __init__.py
 │   ├── config.py                                 # Pydantic configuration schema
@@ -117,7 +133,9 @@ Run standalone inside `task2_zero_shot_finder/`:
 pytest -v
 python benchmark.py
 ```
-Tests enforce zero banned neural imports and verify **13 / 13** scenarios (`29.67s`): `10/10` touching apples & oranges (unsupervised & 1-shot), `GrabCut Contour Polish`, textured wood planks, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense fruit stacks (`sample_data/1280px-Stack_of_oranges_and_apples.jpg`), rotated patterned labels via ORB keypoints + dull glare rejection, overflowing borders with a `BG` swatch, and FastAPI web studio endpoints.
+Tests enforce zero banned neural imports and verify **13 / 13** scenarios (standalone `pytest -v`): `10/10` touching apples & oranges (unsupervised & 1-shot; `431.2 ms` warm studio UI), `GrabCut Contour Polish`, textured wood planks, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense fruit stacks (`sample_data/1280px-Stack_of_oranges_and_apples.jpg` — `40` items: `30 orange, 10 apple` in `benchmark.py`), real factory bottles (`20` clean bottles, `0` rail glare), rotated patterned labels via ORB keypoints + dull glare rejection, overflowing borders with a `BG` swatch, and FastAPI web studio endpoints.
+
+CI runs automatically via [.github/workflows/ci.yml](.github/workflows/ci.yml) (`ruff check .` + `pytest -v`).
 
 ## Capturing Your Own Test Photo
 1. Place 4–5 items of each product type (e.g., apples & oranges, bottles, or cartons) on a plain or wooden table with at least 2 touching items.
