@@ -26,15 +26,26 @@ class CandidateRegion:
     aspect_ratio: float
 
 
-def _estimate_background_lab_plane(lab: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Fit trimmed 2D CIELAB lighting plane AND multi-tone 3D border histogram for cluttered backgrounds."""
+def _estimate_background_lab_plane(
+    lab: np.ndarray,
+    bg_boxes_work: list[tuple[int, int, int, int]] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Fit trimmed 2D CIELAB lighting plane AND multi-tone 3D border/swatch histogram for cluttered backgrounds."""
     h, w = lab.shape[:2]
-    bw = max(6, int(round(0.05 * min(h, w))))
     border_mask = np.zeros((h, w), dtype=bool)
-    border_mask[:bw, :] = True
-    border_mask[-bw:, :] = True
-    border_mask[:, :bw] = True
-    border_mask[:, -bw:] = True
+    if bg_boxes_work:
+        for bx1, by1, bx2, by2 in bg_boxes_work:
+            x0, y0 = max(0, min(w - 1, bx1)), max(0, min(h - 1, by1))
+            x1, y1 = max(x0 + 1, min(w, bx2)), max(y0 + 1, min(h, by2))
+            border_mask[y0:y1, x0:x1] = True
+
+    if int(np.count_nonzero(border_mask)) < 40:
+        border_mask.fill(False)
+        bw = max(6, int(round(0.05 * min(h, w))))
+        border_mask[:bw, :] = True
+        border_mask[-bw:, :] = True
+        border_mask[:, :bw] = True
+        border_mask[:, -bw:] = True
 
     by, bx = np.nonzero(border_mask)
     nx = (bx.astype(np.float32) / max(1.0, w - 1.0)) * 2.0 - 1.0
@@ -51,15 +62,19 @@ def _estimate_background_lab_plane(lab: np.ndarray) -> tuple[np.ndarray, np.ndar
     gx = (np.linspace(-1.0, 1.0, w, dtype=np.float32))[None, :]
     gy = (np.linspace(-1.0, 1.0, h, dtype=np.float32))[:, None]
 
-    bg_plane = np.empty((h, w, 3), dtype=np.float32)
-    for ch in range(3):
-        coef, *_ = np.linalg.lstsq(A, border_vals[inlier, ch], rcond=None)
-        bg_plane[:, :, ch] = coef[0] + coef[1] * gx + coef[2] * gy
+    Y = border_vals[inlier]
+    ata = (A.T @ A).astype(np.float64) + np.eye(3, dtype=np.float64) * 1e-4
+    aty = (A.T @ Y).astype(np.float64)
+    coefs = np.linalg.solve(ata, aty).astype(np.float32)  # shape (3, 3)
 
-    res = border_vals[inlier] - (
-        A @ np.linalg.lstsq(A, border_vals[inlier], rcond=None)[0]
+    bg_plane = (
+        coefs[0][None, None, :]
+        + coefs[1][None, None, :] * gx[:, :, None]
+        + coefs[2][None, None, :] * gy[:, :, None]
     )
+    res = Y - (A @ coefs)
     res_mad = np.median(np.abs(res), axis=0) + 2.5
+    bg_chroma_med = float(np.median(np.hypot(border_vals[inlier, 1] - 128.0, border_vals[inlier, 2] - 128.0)))
 
     # Build 12x12x12 quantized LAB background likelihood table (handles multi-tone wood/speckled tables)
     bins = 12
@@ -72,18 +87,22 @@ def _estimate_background_lab_plane(lab: np.ndarray) -> tuple[np.ndarray, np.ndar
     q_img = np.clip((lab / 256.0 * bins).astype(np.int32), 0, bins - 1)
     bg_prob = hist_3d[q_img[:, :, 0], q_img[:, :, 1], q_img[:, :, 2]]
 
-    return bg_plane, res_mad, bg_prob
+    return bg_plane, res_mad, bg_prob, bg_chroma_med
 
 
-def _build_foreground_mask(bgr: np.ndarray, config: SearchConfig) -> np.ndarray:
-    """Segment products from uniform or textured backgrounds using spatial LAB plane, histogram, and edges."""
+def _build_foreground_mask(
+    bgr: np.ndarray,
+    config: SearchConfig,
+    bg_boxes_work: list[tuple[int, int, int, int]] | None = None,
+) -> np.ndarray:
+    """Segment products from uniform, shadowed, or cluttered backgrounds using LAB plane, histogram, and edges."""
     h, w = bgr.shape[:2]
     # 5x5 median suppresses table wood grain / speckle noise; 3x3 preserves sharp carton outlines for edges
     blur = cv2.GaussianBlur(cv2.medianBlur(bgr, 5), (5, 5), 0)
     lab = cv2.cvtColor(blur, cv2.COLOR_BGR2LAB).astype(np.float32)
     hsv = cv2.cvtColor(blur, cv2.COLOR_BGR2HSV).astype(np.float32)
 
-    bg_plane, bg_mad, bg_prob = _estimate_background_lab_plane(lab)
+    bg_plane, bg_mad, bg_prob, bg_chroma_med = _estimate_background_lab_plane(lab, bg_boxes_work=bg_boxes_work)
     dL = np.abs(lab[:, :, 0] - bg_plane[:, :, 0]) / max(8.0, float(bg_mad[0]) * 1.45)
     da = np.abs(lab[:, :, 1] - bg_plane[:, :, 1]) / max(4.5, float(bg_mad[1]) * 1.35)
     db = np.abs(lab[:, :, 2] - bg_plane[:, :, 2]) / max(4.5, float(bg_mad[2]) * 1.35)
@@ -95,6 +114,8 @@ def _build_foreground_mask(bgr: np.ndarray, config: SearchConfig) -> np.ndarray:
     grad_u8 = np.clip((grad / max(1.0, float(np.percentile(grad, 98)))) * 255.0, 0, 255).astype(np.uint8)
 
     chroma_dist = np.sqrt(da * da + db * db)
+    obj_chroma_mag = np.hypot(lab[:, :, 1] - 128.0, lab[:, :, 2] - 128.0)
+    chroma_lift = np.where(chroma_dist >= 1.6, np.maximum(0.0, (obj_chroma_mag - bg_chroma_med) / 14.0), 0.0)
     is_dark_shadow = (
         (lab[:, :, 0] < bg_plane[:, :, 0] - 12.0)
         & (chroma_dist < 2.2)
@@ -102,7 +123,7 @@ def _build_foreground_mask(bgr: np.ndarray, config: SearchConfig) -> np.ndarray:
         & (grad_u8 < 75)
     )
     hist_novelty = (1.0 - bg_prob) * 2.5
-    saliency = 0.72 * chroma_dist + 0.35 * dL + 0.48 * hist_novelty
+    saliency = 0.72 * chroma_dist + 0.35 * dL + 0.48 * hist_novelty + 0.28 * chroma_lift
     saliency[is_dark_shadow] *= 0.28
 
     sal_u8 = np.clip((saliency / max(1.0, float(np.percentile(saliency, 99)))) * 255.0, 0, 255).astype(np.uint8)
@@ -113,12 +134,13 @@ def _build_foreground_mask(bgr: np.ndarray, config: SearchConfig) -> np.ndarray:
     k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     mask_sal = cv2.morphologyEx(mask_sal, cv2.MORPH_OPEN, k_open)
 
+    k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
     _, edge_bin = cv2.threshold(grad_u8, 55, 255, cv2.THRESH_BINARY)
-    edge_closed = cv2.morphologyEx(edge_bin, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    edge_closed = cv2.morphologyEx(edge_bin, cv2.MORPH_CLOSE, k_close)
 
     # Close & fill outer contours BEFORE final opening so thin 2px product outlines stay intact
     fg = cv2.bitwise_or(mask_sal, cv2.bitwise_and(edge_closed, (saliency > 1.35).astype(np.uint8) * 255))
-    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, k_close)
 
     filled = np.zeros_like(fg)
     contours, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -296,6 +318,7 @@ def build_candidate_from_mask(
 def extract_candidate_regions(
     image_bgr: np.ndarray,
     config: SearchConfig,
+    bg_boxes_orig: list[tuple[int, int, int, int]] | None = None,
 ) -> tuple[list[CandidateRegion], np.ndarray, np.ndarray, float]:
     """Search image using pure classical CV and extract segmented candidate regions."""
     orig_h, orig_w = image_bgr.shape[:2]
@@ -316,7 +339,19 @@ def extract_candidate_regions(
     max_area_px = int(round(config.max_area_ratio * total_px))
     min_peak_dist_px = max(12, int(round(config.min_peak_dist_ratio * min(work_w, work_h))))
 
-    fg_mask = _build_foreground_mask(work_bgr, config)
+    bg_boxes_work = None
+    if bg_boxes_orig:
+        bg_boxes_work = [
+            (
+                int(round(x1 * scale_work)),
+                int(round(y1 * scale_work)),
+                int(round(x2 * scale_work)),
+                int(round(y2 * scale_work)),
+            )
+            for x1, y1, x2, y2 in bg_boxes_orig
+        ]
+
+    fg_mask = _build_foreground_mask(work_bgr, config, bg_boxes_work=bg_boxes_work)
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(fg_mask)
 
     candidates: list[CandidateRegion] = []

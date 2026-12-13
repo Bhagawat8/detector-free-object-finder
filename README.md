@@ -6,19 +6,44 @@ Zero-training, 100% classical computer vision object finder built for newly arri
 >
 > **Standalone GitHub Ready:** Every source file, web studio UI asset, sample image, output, and test required for Task 2 lives inside this folder.
 
+## Architecture at a Glance
+
+```mermaid
+flowchart LR
+    Img["Input Photo"] --> Search["2D CIELAB Plane + 3D Border Hist + Seam Watershed"]
+    Search --> Desc["HSV/LAB + Rot-Inv LBP + HOG Edge + Shape"]
+    Desc --> Mode{"1-Shot Sample?"}
+    Mode -->|Yes| Split["Cluster Splitter + Hue/LAB Backproj or Edge Template"]
+    Split --> Match["Multi-Variant Match + NMS + Deduplication"]
+    Mode -->|No| Unsup["K-Means + Silhouette (Balanced or Texture+Shape)"]
+    Match --> Out["Annotated Image + JSON Telemetry"]
+    Unsup --> Out
+```
+
+## Project Specialties (Why This Solution Stands Out)
+
+| Factory Requirement | Classical CV Solution | Why It Works Without Deep Learning |
+|---|---|---|
+| **Day-Zero New Products** | Interactive 1-shot reference box/patch OR unsupervised K-Means + Silhouette discovery | Zero training datasets, zero annotation delays, works the second a SKU reaches the dock |
+| **Lighting & Wood Grain** | Dual-median spatial filtering (`5x5` LAB plane + `12x12x12` border hist, `3x3` Scharr edges) | Ignores uneven tabletop brightness, shadows, and wooden plank grain without over-blurring contours |
+| **Touching & Stacked Clusters** | Black-Hat dark-crease watershed + `0.5x` pyramid 1-shot cluster splitter + class deduplication | Splits touching pairs cleanly and breaks dense fruit piles (`29 orange + 6 apple` in `1461.6 ms`) |
+| **Produce, Cartons & Logos** | Rotation-invariant 10-bin LBP + full-image ORB keypoints + multi-scale `matchTemplate` edge fallback | Matches produce peel, colorless white cartons, AND rotated printed labels with zero neural nets |
+| **Cluttered Borders & Glare** | CIELAB chroma + shape aspect glare rejection + dark-shadow chroma lift + `--bg` / UI **BG Swatch** | Suppresses dull rail reflections & slim glints (`27` clean bottles in `496.8 ms`), handles full borders |
+| **Multi-Color Same SKU** | Multiple reference boxes per label + `Shape+Texture` clustering profile in UI & CLI | Groups red and green apples together (`SKU-A`) vs citrus or matches a mixed SKU via texture/shape |
+
 ## How It Works (Classical 3-Step Pipeline)
 
 1. **Search the Image ([src/region_search.py](src/region_search.py)):**
-   * Fits a trimmed 2D CIELAB spatial plane plus a `12x12x12` border LAB histogram to normalize uneven shadows and tabletop textures (`5x5` median for color plane; `3x3` median for `Scharr` edge preservation).
+   * Fits a trimmed 2D CIELAB spatial plane plus a `12x12x12` border histogram (or user-drawn `BG Swatch` / `--bg` sample for overflowing scenes), adding chroma-gated dark-shadow lifting without boosting gray shadows.
    * Closes and fills outer contours **before** morphological opening so thin `2px` box outlines and specular highlights inside fruits or bottles stay intact.
    * Separates touching items using gradient- and `Black-Hat` crease-attenuated distance transforms + watershed with a ridge-valley depth guard.
-   * In **1-shot mode** ([src/pipeline.py](src/pipeline.py)), densely stacked touching clusters exceeding `1.95x` reference item area trigger `_split_oversized_with_prototypes` (combining circular-wrapped HSV/LAB color affinity, blur-smoothed crown peaks, seam distance transforms, and multi-scale `L*` shading correlation with watershed), followed by same-class overlap deduplication.
+   * In **1-shot mode** ([src/pipeline.py](src/pipeline.py)), densely stacked touching clusters exceeding `1.95x` reference area trigger `_split_oversized_with_prototypes` (fast `0.5x` pyramid `L*` correlation, circular-wrapped HSV/LAB color affinity, blur-smoothed crown peaks, and seam distance watershed), followed by same-class overlap deduplication.
 2. **Describe Each Region ([src/descriptors.py](src/descriptors.py)):**
    * **Color:** Glare-filtered saturation-weighted 12-bin HSV Hue histogram + CIELAB `(a*, b*)` opponent coordinates and hue angle.
-   * **Texture:** Vectorized 8-neighbor rotation-invariant uniform Local Binary Pattern (10 bins) + high-frequency Laplacian roughness (distinguishes dimpled citrus peel from smoother apple skin or flat cardboard).
+   * **Texture & Pattern Keypoints:** Vectorized 8-neighbor rotation-invariant uniform Local Binary Pattern (10 bins), high-frequency Laplacian roughness, and fast full-image `ORB` keypoints for printed/rotated packages.
    * **Shape & Edge:** 8-bin HOG edge orientation histogram, circularity, convexity solidity, aspect ratio, and normalized area.
 3. **Decide What Counts as a Match ([src/matcher.py](src/matcher.py)):**
-   * **1-Shot Enrollment Mode:** Operator marks 1 sample box (or uploads/selects multiple color variants for the same SKU, e.g., red + green apples). Uses circular hue + LAB backprojection for chromatic items or multi-scale `cv2.matchTemplate` edge matching for colorless white/gray cartons, then scores all candidates and applies NMS + same-class deduplication.
+   * **1-Shot Enrollment Mode:** Operator marks 1 sample box (or multiple color variants per SKU, plus optional `BG` swatches). Uses circular Hue + LAB backprojection for chromatic items or multi-scale `cv2.matchTemplate` edge matching for colorless white/gray cartons, applies CIELAB chroma glare gating, physical area consistency checks, `ORB` Hamming ratio matching, and NMS + same-class deduplication.
    * **Unsupervised Discovery Mode:** When no reference box is given, `cv2.kmeans` + Silhouette scoring discovers product groups (`Balanced` or `Shape+Texture` profiles) automatically (`SKU-A`, `SKU-B`, or optional produce hints `apple` / `orange`).
 
 ## Repository Contents
@@ -28,6 +53,7 @@ task2_zero_shot_finder/
 ├── objective.txt                                 # Project specification & business constraints
 ├── requirements.txt                              # Standalone Task 2 classical-only dependencies
 ├── run_cli.py                                    # Standalone CLI for image labeling + JSON export
+├── benchmark.py                                  # Quantitative latency & scenario accuracy benchmark
 ├── run_server.py                                 # FastAPI Interactive Web Studio
 ├── src/
 │   ├── __init__.py
@@ -37,8 +63,8 @@ task2_zero_shot_finder/
 │   ├── matcher.py                                # 1-shot multi-variant matcher & K-Means discovery
 │   ├── pipeline.py                               # GuardexZeroShotFinder, cluster splitter & renderer
 │   └── synthetic_photo.py                        # 5-apple + 5-orange touching-item generator
-├── web/index.html                                # Interactive Studio (Use Sample buttons, Matching Focus, Draw 1-Shot, Mask preview)
-├── tests/test_zero_shot_finder.py                # Standalone pytest suite (10 tests incl. banned-import guard)
+├── web/index.html                                # Interactive Studio (Use Sample, BG Swatch, Matching Focus, Draw 1-Shot, Mask preview)
+├── tests/test_zero_shot_finder.py                # Standalone pytest suite (13 tests incl. banned-import guard)
 ├── sample_data/
 │   ├── 1280px-Stack_of_oranges_and_apples.jpg    # Real dense stacked market apples & oranges photo
 │   ├── real_factory_bottles.jpg                  # Real stationary factory green-bottle conveyor crop
@@ -78,6 +104,9 @@ python run_cli.py --image sample_data/1280px-Stack_of_oranges_and_apples.jpg --r
 # Real factory bottle conveyor crop (1-shot)
 python run_cli.py --image sample_data/real_factory_bottles.jpg --ref "bottle:176,128,204,167" --mode one_shot --output outputs/real_bottles_oneshot.jpg --json-out outputs/real_bottles_oneshot.json
 
+# Cluttered scene where products cover the border: specify an interior background swatch
+python run_cli.py --image your_crowded_photo.jpg --bg 300,220,440,320
+
 # Mixed-color unsupervised grouping (texture + shape focus)
 python run_cli.py --image your_photo.jpg --feature-profile shape_texture --mode unsupervised
 ```
@@ -86,8 +115,9 @@ python run_cli.py --image your_photo.jpg --feature-profile shape_texture --mode 
 Run standalone inside `task2_zero_shot_finder/`:
 ```bash
 pytest -v
+python benchmark.py
 ```
-Tests automatically enforce zero banned neural imports, verify `10/10` accuracy on touching apples & oranges in both unsupervised and 1-shot modes, validate textured wood surfaces, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense stacked oranges & apples splitting (`sample_data/1280px-Stack_of_oranges_and_apples.jpg`), and FastAPI web studio endpoints.
+Tests enforce zero banned neural imports and verify **13 / 13** scenarios (`29.67s`): `10/10` touching apples & oranges (unsupervised & 1-shot), `GrabCut Contour Polish`, textured wood planks, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense fruit stacks (`sample_data/1280px-Stack_of_oranges_and_apples.jpg`), rotated patterned labels via ORB keypoints + dull glare rejection, overflowing borders with a `BG` swatch, and FastAPI web studio endpoints.
 
 ## Capturing Your Own Test Photo
 1. Place 4–5 items of each product type (e.g., apples & oranges, bottles, or cartons) on a plain or wooden table with at least 2 touching items.

@@ -75,6 +75,7 @@ class AnalyzeRequest(BaseModel):
     auto_semantic_hints: bool = True
     refine_with_grabcut: bool = False
     references: list[ReferenceBoxIn] = Field(default_factory=list)
+    bg_boxes: list[ReferenceBoxIn] = Field(default_factory=list)
 
 
 class ZeroShotStudioState:
@@ -111,7 +112,8 @@ class ZeroShotStudioState:
         cfg.search.refine_with_grabcut = req.refine_with_grabcut
 
         ref_specs: list[ReferenceBoxSpec] = []
-        for r in req.references:
+        bg_specs: list[tuple[int, int, int, int]] = []
+        for r in req.references + req.bg_boxes:
             if r.normalized:
                 bx1 = int(round(min(r.x1, r.x2) * w))
                 by1 = int(round(min(r.y1, r.y2) * h))
@@ -122,10 +124,13 @@ class ZeroShotStudioState:
                 by1 = int(round(min(r.y1, r.y2)))
                 bx2 = int(round(max(r.x1, r.x2)))
                 by2 = int(round(max(r.y1, r.y2)))
-            ref_specs.append(ReferenceBoxSpec(label=r.label, bbox_orig=(bx1, by1, bx2, by2)))
+            if r.label.strip().upper() == "BG" or r in req.bg_boxes:
+                bg_specs.append((bx1, by1, bx2, by2))
+            else:
+                ref_specs.append(ReferenceBoxSpec(label=r.label, bbox_orig=(bx1, by1, bx2, by2)))
 
         finder = GuardexZeroShotFinder(cfg)
-        result = finder.find(img, reference_boxes=ref_specs)
+        result = finder.find(img, reference_boxes=ref_specs, bg_boxes_orig=bg_specs or None)
         self.last_annotated_bgr = result.annotated_bgr
 
         return {

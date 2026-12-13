@@ -62,6 +62,21 @@ class RegionDescriptor:
     mean_sat: float
     roughness: float
     circularity: float
+    orb_descs: np.ndarray | None = None
+
+
+_SHARED_ORB = cv2.ORB_create(nfeatures=600, fastThreshold=12)
+
+
+def extract_orb_patch(gray_crop: np.ndarray, mask_crop: np.ndarray | None = None) -> np.ndarray | None:
+    """Extract classical ORB descriptors inside a cropped object patch (rotation-invariant local features)."""
+    if gray_crop.size == 0 or min(gray_crop.shape[:2]) < 18:
+        return None
+    patch_orb = cv2.ORB_create(nfeatures=96, fastThreshold=12)
+    _kps, descs = patch_orb.detectAndCompute(gray_crop, mask_crop)
+    if descs is None or len(descs) < 4:
+        return None
+    return descs
 
 
 def compute_region_descriptor(
@@ -190,6 +205,7 @@ def compute_region_descriptor(
         mean_sat=mean_sat,
         roughness=roughness,
         circularity=float(circularity),
+        orb_descs=None,
     )
 
 
@@ -212,22 +228,44 @@ def describe_candidates(
     grad_ang = np.degrees(np.arctan2(gy, gx)) % 180.0
     total_px = float(work_bgr.shape[0] * work_bgr.shape[1])
 
+    # Run ORB once on full working image (fast CPU vector extraction) instead of per-patch
+    img_kps, img_descs = _SHARED_ORB.detectAndCompute(gray, None)
+    if img_kps and img_descs is not None and len(img_kps) > 0:
+        kp_pts = np.array([kp.pt for kp in img_kps], dtype=np.float32)
+    else:
+        kp_pts = None
+        img_descs = None
+
     out: list[RegionDescriptor] = []
+    wh, ww = work_bgr.shape[:2]
     for cand in candidates:
-        out.append(
-            compute_region_descriptor(
-                work_bgr=work_bgr,
-                mask_work=cand.mask_work,
-                circularity=cand.circularity,
-                solidity=cand.solidity,
-                aspect_ratio=cand.aspect_ratio,
-                area_ratio=float(cand.area_px_work) / max(1.0, total_px),
-                config=config,
-                precomputed_hsv=hsv,
-                precomputed_lab=lab,
-                precomputed_lbp=lbp,
-                precomputed_lap=lap,
-                precomputed_grad=(grad_mag, grad_ang),
-            )
+        bx1, by1, bx2, by2 = cand.bbox_work
+        pad = 6
+        cx0, cy0 = max(0, bx1 - pad), max(0, by1 - pad)
+        cx1, cy1 = min(ww, bx2 + pad), min(wh, by2 + pad)
+
+        desc = compute_region_descriptor(
+            work_bgr=work_bgr[cy0:cy1, cx0:cx1],
+            mask_work=cand.mask_work[cy0:cy1, cx0:cx1],
+            circularity=cand.circularity,
+            solidity=cand.solidity,
+            aspect_ratio=cand.aspect_ratio,
+            area_ratio=float(cand.area_px_work) / max(1.0, total_px),
+            config=config,
+            precomputed_hsv=hsv[cy0:cy1, cx0:cx1],
+            precomputed_lab=lab[cy0:cy1, cx0:cx1],
+            precomputed_lbp=lbp[cy0:cy1, cx0:cx1],
+            precomputed_lap=lap[cy0:cy1, cx0:cx1],
+            precomputed_grad=(grad_mag[cy0:cy1, cx0:cx1], grad_ang[cy0:cy1, cx0:cx1]),
         )
+        if kp_pts is not None and img_descs is not None:
+            in_box = (
+                (kp_pts[:, 0] >= bx1 - 2)
+                & (kp_pts[:, 0] <= bx2 + 2)
+                & (kp_pts[:, 1] >= by1 - 2)
+                & (kp_pts[:, 1] <= by2 + 2)
+            )
+            if int(np.count_nonzero(in_box)) >= 4:
+                desc.orb_descs = img_descs[in_box]
+        out.append(desc)
     return out

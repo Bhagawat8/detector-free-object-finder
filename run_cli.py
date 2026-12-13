@@ -15,9 +15,9 @@ TASK2_ROOT = Path(__file__).resolve().parent
 if str(TASK2_ROOT) not in sys.path:
     sys.path.insert(0, str(TASK2_ROOT))
 
-from src.config import load_config
-from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
-from src.synthetic_photo import generate_apples_oranges_photo
+from src.config import load_config  # noqa: E402
+from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec  # noqa: E402
+from src.synthetic_photo import generate_apples_oranges_photo  # noqa: E402
 
 
 def resolve_task_path(raw: str) -> Path:
@@ -68,6 +68,7 @@ def main() -> int:
     parser.add_argument("--classes", type=int, default=None, help="Expected number of classes (0 = auto silhouette)")
     parser.add_argument("--ref", action="append", default=[], help="1-shot reference box: LABEL:x1,y1,x2,y2")
     parser.add_argument("--ref-crop", action="append", default=[], help="1-shot reference patch image: LABEL:path")
+    parser.add_argument("--bg", action="append", default=[], help="Optional background swatch box x1,y1,x2,y2 for cluttered scenes")
     parser.add_argument("--grabcut", action="store_true", help="Enable classical GrabCut contour refinement")
     parser.add_argument("--generate-demo", action="store_true", help="Generate demo 5 apples + 5 oranges photo and exit")
     parser.add_argument("--output", default="outputs/labeled_result.jpg", help="Output annotated image path")
@@ -104,9 +105,19 @@ def main() -> int:
     image_bgr = load_image_exif_safe(img_path)
     ref_boxes = [_parse_ref_box(s) for s in args.ref]
     ref_crops = [_parse_ref_crop(s) for s in args.ref_crop]
+    bg_boxes: list[tuple[int, int, int, int]] = []
+    for raw_bg in args.bg:
+        parts = [int(round(float(v))) for v in raw_bg.split(",")]
+        if len(parts) == 4:
+            bg_boxes.append((min(parts[0], parts[2]), min(parts[1], parts[3]), max(parts[0], parts[2]), max(parts[1], parts[3])))
 
     finder = GuardexZeroShotFinder(cfg)
-    result = finder.find(image_bgr, reference_boxes=ref_boxes, reference_crops=ref_crops)
+    result = finder.find(
+        image_bgr,
+        reference_boxes=ref_boxes,
+        reference_crops=ref_crops,
+        bg_boxes_orig=bg_boxes or None,
+    )
 
     out_img_path = resolve_task_path(args.output)
     out_img_path.parent.mkdir(parents=True, exist_ok=True)

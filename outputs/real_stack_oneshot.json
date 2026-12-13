@@ -1,11 +1,11 @@
 {
   "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\1280px-Stack_of_oranges_and_apples.jpg",
   "mode_used": "1-shot classical (2 ref)",
-  "elapsed_ms": 2281.47,
-  "total_found": 29,
+  "elapsed_ms": 1964.69,
+  "total_found": 35,
   "class_counts": {
-    "orange": 24,
-    "apple": 5
+    "orange": 29,
+    "apple": 6
   },
   "instances": [
     {
@@ -91,22 +91,22 @@
     {
       "id": 5,
       "label": "orange",
-      "confidence": 0.906,
+      "confidence": 0.915,
       "bbox": [
-        265,
+        289,
         653,
         515,
         859
       ],
-      "color_score": 0.954,
-      "texture_score": 0.856,
-      "shape_score": 0.817,
+      "color_score": 0.966,
+      "texture_score": 0.873,
+      "shape_score": 0.807,
       "lab_ab_med": [
         19.0,
-        64.0
+        65.0
       ],
-      "circularity": 0.697,
-      "roughness": 0.9
+      "circularity": 0.892,
+      "roughness": 0.95
     },
     {
       "id": 6,
@@ -231,26 +231,6 @@
     {
       "id": 12,
       "label": "apple",
-      "confidence": 0.89,
-      "bbox": [
-        897,
-        143,
-        1041,
-        289
-      ],
-      "color_score": 0.907,
-      "texture_score": 0.895,
-      "shape_score": 0.832,
-      "lab_ab_med": [
-        36.0,
-        6.0
-      ],
-      "circularity": 0.692,
-      "roughness": 1.1
-    },
-    {
-      "id": 13,
-      "label": "apple",
       "confidence": 0.891,
       "bbox": [
         783,
@@ -269,24 +249,44 @@
       "roughness": 1.15
     },
     {
+      "id": 13,
+      "label": "apple",
+      "confidence": 0.89,
+      "bbox": [
+        897,
+        143,
+        1041,
+        289
+      ],
+      "color_score": 0.907,
+      "texture_score": 0.895,
+      "shape_score": 0.832,
+      "lab_ab_med": [
+        36.0,
+        6.0
+      ],
+      "circularity": 0.692,
+      "roughness": 1.1
+    },
+    {
       "id": 14,
       "label": "apple",
-      "confidence": 0.815,
+      "confidence": 0.823,
       "bbox": [
         988,
-        323,
+        413,
         1161,
         672
       ],
-      "color_score": 0.899,
-      "texture_score": 0.846,
-      "shape_score": 0.505,
+      "color_score": 0.895,
+      "texture_score": 0.831,
+      "shape_score": 0.583,
       "lab_ab_med": [
-        27.0,
+        26.0,
         2.0
       ],
-      "circularity": 0.476,
-      "roughness": 0.95
+      "circularity": 0.564,
+      "roughness": 0.9
     },
     {
       "id": 15,
@@ -311,6 +311,26 @@
     {
       "id": 16,
       "label": "apple",
+      "confidence": 0.868,
+      "bbox": [
+        1020,
+        323,
+        1133,
+        437
+      ],
+      "color_score": 0.912,
+      "texture_score": 0.845,
+      "shape_score": 0.76,
+      "lab_ab_med": [
+        30.0,
+        3.0
+      ],
+      "circularity": 0.662,
+      "roughness": 0.95
+    },
+    {
+      "id": 17,
+      "label": "apple",
       "confidence": 0.872,
       "bbox": [
         1111,
@@ -329,7 +349,7 @@
       "roughness": 1.35
     },
     {
-      "id": 17,
+      "id": 18,
       "label": "orange",
       "confidence": 0.827,
       "bbox": [
@@ -349,7 +369,7 @@
       "roughness": 1.8
     },
     {
-      "id": 18,
+      "id": 19,
       "label": "orange",
       "confidence": 0.745,
       "bbox": [
@@ -369,7 +389,7 @@
       "roughness": 2.9
     },
     {
-      "id": 19,
+      "id": 20,
       "label": "orange",
       "confidence": 0.853,
       "bbox": [
@@ -389,7 +409,7 @@
       "roughness": 1.6
     },
     {
-      "id": 20,
+      "id": 21,
       "label": "orange",
       "confidence": 0.88,
       "bbox": [
@@ -409,67 +429,147 @@
       "roughness": 1.2
     },
     {
-      "id": 21,
-      "label": "orange",
-      "confidence": 0.737,
-      "bbox": [
-        553,
-        204,
-        780,
-        473
-      ],
-      "color_score": 0.748,
-      "texture_score": 0.725,
-      "shape_score": 0.715,
-      "lab_ab_med": [
-        23.0,
-        52.0
-      ],
-      "circularity": 0.616,
-      "roughness": 2.3
-    },
-    {
       "id": 22,
       "label": "orange",
-      "confidence": 0.814,
+      "confidence": 0.751,
       "bbox": [
-        457,
-        316,
-        615,
-        477
+        3,
+        324,
+        97,
+        429
       ],
-      "color_score": 0.829,
-      "texture_score": 0.714,
-      "shape_score": 0.898,
+      "color_score": 0.728,
+      "texture_score": 0.912,
+      "shape_score": 0.61,
       "lab_ab_med": [
-        24.0,
-        58.0
+        7.0,
+        45.0
       ],
-      "circularity": 0.82,
-      "roughness": 2.4
+      "circularity": 0.45,
+      "roughness": 1.05
     },
     {
       "id": 23,
       "label": "orange",
-      "confidence": 0.696,
+      "confidence": 0.801,
       "bbox": [
-        449,
-        123,
-        592,
-        321
+        563,
+        308,
+        760,
+        473
       ],
-      "color_score": 0.688,
-      "texture_score": 0.745,
-      "shape_score": 0.659,
+      "color_score": 0.848,
+      "texture_score": 0.848,
+      "shape_score": 0.585,
       "lab_ab_med": [
-        26.0,
-        51.0
+        24.0,
+        60.0
       ],
-      "circularity": 0.679,
-      "roughness": 2.15
+      "circularity": 0.511,
+      "roughness": 1.65
     },
     {
       "id": 24,
+      "label": "orange",
+      "confidence": 0.65,
+      "bbox": [
+        553,
+        204,
+        780,
+        345
+      ],
+      "color_score": 0.655,
+      "texture_score": 0.682,
+      "shape_score": 0.593,
+      "lab_ab_med": [
+        23.0,
+        46.0
+      ],
+      "circularity": 0.577,
+      "roughness": 2.8
+    },
+    {
+      "id": 25,
+      "label": "orange",
+      "confidence": 0.815,
+      "bbox": [
+        417,
+        303,
+        607,
+        396
+      ],
+      "color_score": 0.942,
+      "texture_score": 0.752,
+      "shape_score": 0.489,
+      "lab_ab_med": [
+        21.0,
+        66.0
+      ],
+      "circularity": 0.43,
+      "roughness": 2.1
+    },
+    {
+      "id": 26,
+      "label": "orange",
+      "confidence": 0.795,
+      "bbox": [
+        480,
+        123,
+        592,
+        243
+      ],
+      "color_score": 0.743,
+      "texture_score": 0.896,
+      "shape_score": 0.826,
+      "lab_ab_med": [
+        21.0,
+        51.0
+      ],
+      "circularity": 0.78,
+      "roughness": 1.5
+    },
+    {
+      "id": 27,
+      "label": "orange",
+      "confidence": 0.727,
+      "bbox": [
+        457,
+        347,
+        615,
+        477
+      ],
+      "color_score": 0.759,
+      "texture_score": 0.745,
+      "shape_score": 0.602,
+      "lab_ab_med": [
+        26.0,
+        54.0
+      ],
+      "circularity": 0.518,
+      "roughness": 2.15
+    },
+    {
+      "id": 28,
+      "label": "orange",
+      "confidence": 0.672,
+      "bbox": [
+        449,
+        203,
+        573,
+        320
+      ],
+      "color_score": 0.624,
+      "texture_score": 0.682,
+      "shape_score": 0.812,
+      "lab_ab_med": [
+        30.0,
+        51.0
+      ],
+      "circularity": 0.725,
+      "roughness": 2.8
+    },
+    {
+      "id": 29,
       "label": "orange",
       "confidence": 0.745,
       "bbox": [
@@ -489,27 +589,27 @@
       "roughness": 0.85
     },
     {
-      "id": 25,
+      "id": 30,
       "label": "orange",
-      "confidence": 0.833,
+      "confidence": 0.793,
       "bbox": [
         37,
         663,
-        291,
-        903
+        277,
+        815
       ],
-      "color_score": 0.865,
-      "texture_score": 0.749,
-      "shape_score": 0.846,
+      "color_score": 0.881,
+      "texture_score": 0.745,
+      "shape_score": 0.57,
       "lab_ab_med": [
-        23.0,
-        59.0
+        24.0,
+        62.0
       ],
-      "circularity": 0.759,
+      "circularity": 0.455,
       "roughness": 0.6
     },
     {
-      "id": 26,
+      "id": 31,
       "label": "orange",
       "confidence": 0.813,
       "bbox": [
@@ -529,7 +629,7 @@
       "roughness": 1.45
     },
     {
-      "id": 27,
+      "id": 32,
       "label": "orange",
       "confidence": 0.786,
       "bbox": [
@@ -549,7 +649,7 @@
       "roughness": 2.0
     },
     {
-      "id": 28,
+      "id": 33,
       "label": "orange",
       "confidence": 0.793,
       "bbox": [
@@ -569,7 +669,7 @@
       "roughness": 1.9
     },
     {
-      "id": 29,
+      "id": 34,
       "label": "orange",
       "confidence": 0.826,
       "bbox": [
@@ -587,6 +687,26 @@
       ],
       "circularity": 0.62,
       "roughness": 1.65
+    },
+    {
+      "id": 35,
+      "label": "orange",
+      "confidence": 0.767,
+      "bbox": [
+        76,
+        835,
+        179,
+        912
+      ],
+      "color_score": 0.882,
+      "texture_score": 0.687,
+      "shape_score": 0.5,
+      "lab_ab_med": [
+        25.0,
+        65.0
+      ],
+      "circularity": 0.365,
+      "roughness": 0.45
     }
   ]
 }

@@ -53,6 +53,18 @@ def _bhattacharyya_sim(p: np.ndarray, q: np.ndarray) -> float:
     return float(np.clip(np.sum(np.sqrt(np.maximum(0.0, p) * np.maximum(0.0, q))), 0.0, 1.0))
 
 
+_ORB_MATCHER = cv2.BFMatcher(cv2.NORM_HAMMING)
+
+
+def _orb_keypoint_similarity(des_a: np.ndarray | None, des_b: np.ndarray | None) -> float:
+    """Classical ORB keypoint ratio-test similarity for patterned/printed labels & boxes."""
+    if des_a is None or des_b is None or len(des_a) < 8 or len(des_b) < 8:
+        return 0.0
+    knn = _ORB_MATCHER.knnMatch(des_a, des_b, k=2)
+    good = sum(1 for pair in knn if len(pair) == 2 and pair[0].distance < 0.78 * pair[1].distance)
+    return float(min(1.0, good / max(6.0, 0.35 * min(len(des_a), len(des_b)))))
+
+
 def _compare_descriptors(
     cand: RegionDescriptor,
     proto: RegionDescriptor,
@@ -87,8 +99,20 @@ def _compare_descriptors(
     else:
         wc, wt, ws = d_cfg.color_weight, d_cfg.texture_weight, d_cfg.shape_weight
 
+    # Guard against dull metal rails / gray highlights falsely matching vibrant colored prototypes
+    proto_chroma = math.hypot(proto.lab_ab_med[0], proto.lab_ab_med[1])
+    cand_chroma = math.hypot(cand.lab_ab_med[0], cand.lab_ab_med[1])
+    if feature_profile != "shape_texture" and proto_chroma >= 14.0 and cand_chroma < min(10.0, proto_chroma * 0.45):
+        chroma_gate = max(0.35, cand_chroma / max(1e-3, 0.50 * proto_chroma))
+        color_s *= chroma_gate
+
     w_sum = max(1e-6, wc + wt + ws)
     total = (wc * color_s + wt * tex_s + ws * shape_s) / w_sum
+
+    orb_sim = _orb_keypoint_similarity(cand.orb_descs, proto.orb_descs)
+    if orb_sim > 0.22:
+        total = max(total, 0.62 * total + 0.38 * orb_sim)
+
     return float(total), float(color_s), float(tex_s), float(shape_s)
 
 
@@ -126,6 +150,18 @@ def match_one_shot(
                 best_proto = proto
 
         total, c_s, t_s, s_s = best_scores
+        if best_proto is not None:
+            # Soft physical area and aspect consistency checks filter out rail slivers & background patches
+            cand_ar = float(desc.shape_vec[3])
+            proto_ar = float(best_proto.descriptor.shape_vec[3])
+            if proto_ar > 1e-4 and cand_ar > 0.0:
+                scale_ratio = cand_ar / proto_ar
+                if scale_ratio < 0.12 or scale_ratio > 6.5:
+                    total *= 0.72
+            cand_aspect = float(desc.shape_vec[2])
+            proto_aspect = float(best_proto.descriptor.shape_vec[2])
+            if m_cfg.feature_profile != "shape_texture" and proto_aspect >= 0.45 and cand_aspect < 0.28 and s_s < 0.30:
+                total *= 0.85
         if best_proto is not None and total >= m_cfg.one_shot_threshold:
             matches.append(
                 MatchedInstance(

@@ -248,3 +248,71 @@ def test_real_stacked_fruit_cluster_splits() -> None:
     )
     assert result.class_counts.get("orange", 0) >= 18, f"Expected >=18 oranges, got {result.class_counts}"
     assert result.class_counts.get("apple", 0) >= 4, f"Expected >=4 apples (cluster split), got {result.class_counts}"
+
+
+def test_orb_keypoint_textured_label_and_glare_rejection() -> None:
+    """Verify classical ORB keypoint support for rotated printed cartons and dull gray glare rejection."""
+    h, w = 520, 820
+    canvas = np.full((h, w, 3), (235, 232, 224), dtype=np.uint8)
+
+    # Draw 2 patterned vibrant teal-blue boxes (original + 25 deg rotated) with high-corner logo patterns
+    def _draw_logo_box(cx: int, cy: int, angle: float) -> tuple[int, int, int, int]:
+        patch = np.full((110, 110, 3), (175, 130, 35), dtype=np.uint8)  # vibrant teal-blue BGR
+        cv2.rectangle(patch, (14, 14), (96, 96), (245, 245, 245), 3)
+        cv2.putText(patch, "GX7", (22, 62), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 240, 120), 3)
+        cv2.line(patch, (20, 82), (90, 82), (30, 30, 30), 3)
+        for bx in range(22, 88, 9):
+            cv2.rectangle(patch, (bx, 20), (bx + 4, 34), (20, 20, 20), -1)
+        M = cv2.getRotationMatrix2D((55, 55), angle, 1.0)
+        rot = cv2.warpAffine(patch, M, (110, 110), borderValue=(235, 232, 224))
+        x0, y0 = cx - 55, cy - 55
+        canvas[y0 : y0 + 110, x0 : x0 + 110] = rot
+        return (x0, y0, x0 + 110, y0 + 110)
+
+    b1 = _draw_logo_box(160, 260, 0.0)
+    _draw_logo_box(410, 260, 22.0)
+
+    # Dull neutral-gray shiny metal rail bar decoy (low CIELAB chroma, similar rough area)
+    cv2.rectangle(canvas, (610, 215), (715, 315), (145, 146, 144), -1)
+    cv2.rectangle(canvas, (625, 240), (700, 260), (200, 202, 198), -1)
+
+    cfg = load_config(TASK2_ROOT / "config.json")
+    finder = GuardexZeroShotFinder(cfg)
+    result = finder.find(
+        canvas,
+        reference_boxes=[ReferenceBoxSpec(label="PrintedSKU", bbox_orig=b1)],
+        mode_override="one_shot",
+    )
+    assert result.class_counts.get("PrintedSKU", 0) == 2, f"Expected 2 printed boxes & glare rejected, got {result.class_counts}"
+
+
+def test_cluttered_border_with_bg_swatch() -> None:
+    """Verify bg_boxes_orig swatch handles crowded scenes where borders contain foreground products."""
+    h, w = 500, 740
+    # Soft off-white tabletop
+    canvas = np.full((h, w, 3), (218, 222, 228), dtype=np.uint8)
+    # Place products directly overlapping EVERY outer edge/corner of the photo
+    items = [(0, 10, 130, 140), (300, 0, 440, 115), (610, 15, 740, 145), (15, 360, 145, 500), (600, 355, 735, 500)]
+    for x1, y1, x2, y2 in items:
+        cv2.ellipse(canvas, ((x1 + x2) // 2, (y1 + y2) // 2), ((x2 - x1) // 2 - 4, (y2 - y1) // 2 - 4), 0, 0, 360, (28, 125, 245), -1)
+
+    # Supply one clean interior table swatch so estimator doesn't mistake orange perimeter for background
+    cfg = load_config(TASK2_ROOT / "config.json")
+    finder = GuardexZeroShotFinder(cfg)
+    result = finder.find(canvas, bg_boxes_orig=[(300, 220, 440, 320)])
+    assert result.total_found >= 4, f"Expected border items found using BG swatch, got {result.total_found}"
+
+
+def test_grabcut_contour_polish_mode(tmp_path: Path) -> None:
+    """Ensure GrabCut refinement executes cleanly without NameError and finds all items."""
+    img_path = tmp_path / "grabcut_demo.jpg"
+    generate_apples_oranges_photo(img_path)
+    img = cv2.imread(str(img_path))
+    assert img is not None
+
+    cfg = load_config(TASK2_ROOT / "config.json")
+    cfg.search.refine_with_grabcut = True
+    finder = GuardexZeroShotFinder(cfg)
+    result = finder.find(img)
+    assert result.total_found == 10, f"Expected 10 items with GrabCut enabled, got {result.total_found}"
+    assert result.class_counts == {"apple": 5, "orange": 5}

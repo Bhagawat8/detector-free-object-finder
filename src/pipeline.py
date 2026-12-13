@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from .config import FinderConfig
-from .descriptors import compute_region_descriptor, describe_candidates
+from .descriptors import compute_region_descriptor, describe_candidates, extract_orb_patch
 from .matcher import (
     MatchedInstance,
     ReferencePrototype,
@@ -104,6 +104,7 @@ class GuardexZeroShotFinder:
             config=self.config.descriptor,
         )
         gray_crop = cv2.cvtColor(work_bgr[wy1:wy2, wx1:wx2], cv2.COLOR_BGR2GRAY)
+        desc.orb_descs = extract_orb_patch(gray_crop)
         gx = cv2.Scharr(gray_crop, cv2.CV_32F, 1, 0)
         gy = cv2.Scharr(gray_crop, cv2.CV_32F, 0, 1)
         edge_patch = np.clip(cv2.magnitude(gx, gy) * 0.25, 0, 255).astype(np.uint8)
@@ -126,10 +127,12 @@ class GuardexZeroShotFinder:
             circularity=0.88,
             solidity=0.95,
             aspect_ratio=min(cw, ch) / max(1.0, float(max(cw, ch))),
-            area_ratio=0.05,
+            area_ratio=0.0,
             config=self.config.descriptor,
         )
         gray_crop = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+        desc.orb_descs = extract_orb_patch(gray_crop)
+        desc.orb_descs = extract_orb_patch(gray_crop)
         gx = cv2.Scharr(gray_crop, cv2.CV_32F, 1, 0)
         gy = cv2.Scharr(gray_crop, cv2.CV_32F, 0, 1)
         edge_patch = np.clip(cv2.magnitude(gx, gy) * 0.25, 0, 255).astype(np.uint8)
@@ -147,12 +150,12 @@ class GuardexZeroShotFinder:
         reference_boxes: list[ReferenceBoxSpec] | None = None,
         reference_crops: list[tuple[str, np.ndarray]] | None = None,
         mode_override: str | None = None,
+        bg_boxes_orig: list[tuple[int, int, int, int]] | None = None,
     ) -> FinderOutput:
         t0 = time.perf_counter()
         candidates, work_bgr, fg_mask_work, scale_to_orig = extract_candidate_regions(
-            image_bgr, self.config.search
+            image_bgr, self.config.search, bg_boxes_orig=bg_boxes_orig
         )
-        descriptors = describe_candidates(work_bgr, candidates, self.config.descriptor)
 
         prototypes: list[ReferencePrototype] = []
         if reference_boxes:
@@ -179,7 +182,6 @@ class GuardexZeroShotFinder:
             )
             if split_cands is not None:
                 candidates = split_cands
-                descriptors = describe_candidates(work_bgr, candidates, self.config.descriptor)
             extra_cands = self._backproject_missing_proposals(
                 work_bgr=work_bgr,
                 existing_candidates=candidates,
@@ -189,15 +191,15 @@ class GuardexZeroShotFinder:
                 orig_h=image_bgr.shape[0],
             )
             if extra_cands:
-                extra_descs = describe_candidates(work_bgr, extra_cands, self.config.descriptor)
                 candidates = candidates + extra_cands
-                descriptors = descriptors + extra_descs
+            descriptors = describe_candidates(work_bgr, candidates, self.config.descriptor)
             instances = match_one_shot(
                 candidates, descriptors, prototypes, self.config.descriptor, self.config.matcher
             )
             instances = self._deduplicate_same_class(instances)
             mode_used = f"1-shot classical ({len(prototypes)} ref)"
         else:
+            descriptors = describe_candidates(work_bgr, candidates, self.config.descriptor)
             instances = discover_unsupervised(
                 candidates, descriptors, self.config.descriptor, self.config.matcher
             )
@@ -333,30 +335,35 @@ class GuardexZeroShotFinder:
                 crown_score = np.clip(cv2.GaussianBlur(clear, (0, 0), sigmaX=sx, sigmaY=sy) * 1.45, 0.0, 1.0)
                 dist_norm = np.clip(dist_seam / max(6.0, 0.36 * float(min(pw, ph))), 0.0, 1.0)
 
-                # Multi-scale illumination-normalized L* shading correlation
+                # Fast 0.5x pyramid multi-scale illumination-normalized L* shading correlation
                 shading_score = np.zeros((ch, cw), dtype=np.float32)
+                pyr_s = 0.5
+                l_half = cv2.resize(l_f32, (max(12, int(round(cw * pyr_s))), max(12, int(round(ch * pyr_s)))), interpolation=cv2.INTER_AREA)
+                hh, hw = l_half.shape
+                shad_half = np.zeros((hh, hw), dtype=np.float32)
                 for sc in (0.78, 1.0):
-                    tw = max(12, int(round(pw * sc)))
-                    th = max(12, int(round(ph * sc)))
-                    if tw >= cw or th >= ch:
+                    tw = max(8, int(round(pw * sc * pyr_s)))
+                    th = max(8, int(round(ph * sc * pyr_s)))
+                    if tw >= hw or th >= hh:
                         continue
                     tpl_l = cv2.resize(proto_l, (tw, th), interpolation=cv2.INTER_AREA)
-                    res_l = cv2.matchTemplate(l_f32, tpl_l, cv2.TM_CCOEFF_NORMED)
-                    full_l = np.full((ch, cw), 0.0, dtype=np.float32)
+                    res_l = cv2.matchTemplate(l_half, tpl_l, cv2.TM_CCOEFF_NORMED)
+                    full_l = np.zeros((hh, hw), dtype=np.float32)
                     ox, oy = tw // 2, th // 2
                     sh_m, sw_m = res_l.shape
                     full_l[oy : oy + sh_m, ox : ox + sw_m] = res_l
-                    shading_score = np.maximum(shading_score, full_l)
+                    shad_half = np.maximum(shad_half, full_l)
+                shading_score = cv2.resize(shad_half, (cw, ch), interpolation=cv2.INTER_LINEAR)
 
                 aff_gate = np.clip((color_aff - 0.18) / 0.45, 0.0, 1.0)
                 resp = (0.48 * crown_score + 0.28 * dist_norm + 0.24 * np.clip(shading_score, 0.0, 1.0)) * aff_gate
                 resp[~fg_bool] = 0.0
                 combined_resp = np.maximum(combined_resp, resp)
 
-                fp = max(7, int(round(0.45 * float(min(pw, ph)))) | 1)
-                loc = (resp == maximum_filter(resp, size=fp)) & (resp >= 0.27)
+                fp = max(7, int(round(0.42 * float(min(pw, ph)))) | 1)
+                loc = (resp == maximum_filter(resp, size=fp)) & (resp >= 0.25)
                 ys_p, xs_p = np.nonzero(loc)
-                sep_px = 0.62 * float(min(pw, ph))
+                sep_px = 0.58 * float(min(pw, ph))
                 for px, py in zip(xs_p, ys_p):
                     peaks.append((float(resp[py, px]), int(px), int(py), sep_px))
 
@@ -370,10 +377,13 @@ class GuardexZeroShotFinder:
                 xs = np.clip(np.round(np.linspace(p1[0], p2[0], 16)).astype(int), 0, cw - 1)
                 ys = np.clip(np.round(np.linspace(p1[1], p2[1], 16)).astype(int), 0, ch - 1)
                 prof = combined_resp[ys, xs]
+                seam_prof = seam_norm[ys, xs]
                 end_min = min(float(prof[0]), float(prof[-1]))
                 if end_min <= 1e-4:
                     return True
-                return float(prof.min()) < 0.74 * end_min
+                has_dip = float(prof.min()) < 0.78 * end_min
+                has_crease = float(seam_prof[2:-2].max()) >= 0.44 if len(seam_prof) > 5 else False
+                return has_dip or (has_crease and float(prof.min()) < 0.90 * end_min)
 
             kept_peaks: list[tuple[int, int, float]] = []
             for _sc, px, py, sep_px in sorted(peaks, key=lambda t: t[0], reverse=True):
@@ -384,7 +394,7 @@ class GuardexZeroShotFinder:
                     if dist_sq < min_req ** 2:
                         too_close = True
                         break
-                    if dist_sq < (min_req * 1.65) ** 2 and not _has_resp_valley((px, py), (kx, ky)):
+                    if dist_sq < (min_req * 1.40) ** 2 and not _has_resp_valley((px, py), (kx, ky)):
                         too_close = True
                         break
                 if not too_close:

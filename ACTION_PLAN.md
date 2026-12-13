@@ -1,7 +1,7 @@
-# Short Plan of Action — Detector-Free New-SKU Finder
+# Action Plan — Detector-Free New-SKU Finder
 
-1. **Spatial Background & Foreground Search:** Fit a trimmed 2D CIELAB lighting plane from border pixels to resist uneven tabletop illumination, score chroma + gradient saliency while damping pure luminance shadows, and extract foreground proposals.
-2. **Touching-Item Separation:** Attenuate Euclidean distance transform along internal CIELAB color/edge seams and apply marker-controlled watershed with a ridge-valley check so touching items separate without splitting single elongated bottles or cartons.
-3. **Lightweight Classical Region Descriptors:** Compute glare-filtered HSV hue histograms, CIELAB opponent medians and angles, vectorized 8-neighbor rotation-invariant uniform LBP + Laplacian roughness texture, and contour shape metrics (`circularity`, `solidity`, `aspect_ratio`).
-4. **Zero-Training Matching:** Support 1-shot reference enrollment (drag a box or pass a sample patch) via weighted Bhattacharyya + LAB + LBP + shape similarity + NMS, and automatic unsupervised K-Means + Silhouette clustering when no reference is given.
-5. **Interactive Studio & Edge Deployment:** Expose a FastAPI web studio with live sample drawing, segmentation mask preview, descriptor breakdown table, JSON/PNG export, and CLI runner.
+1. **Spatial Background, Cluttered Borders & Shadow Lift:** Fit a trimmed 2D CIELAB lighting plane + `12x12x12` border histogram (or user `--bg` / **BG Swatch** for overflowing scenes), adding chroma-gated dark-shadow lifting and `5x5`/`3x3` dual-median noise vs edge filtering.
+2. **Touching & Stacked-Cluster Separation:** Separate touching objects via CIELAB gradient + Black-Hat dark-crease watershed, plus a fast `0.5x` pyramid 1-shot cluster splitter (`crown` + seam distance + `L*` shading) and same-class overlap deduplication.
+3. **Classical Region Descriptors & ORB Keypoints:** Extract glare-filtered HSV hue + CIELAB `(a*, b*)`, vectorized rotation-invariant 10-bin LBP + Laplacian roughness, 8-bin HOG edge orientation, shape metrics, and full-image `ORB` descriptors for printed labels/logos.
+4. **Zero-Training Matching & False-Positive Guard:** Support 1-shot reference enrollment (multi-variant SKUs, colorless white-carton `matchTemplate` edge matching, ORB Hamming ratio support, CIELAB chroma glare rejection, scale gating) plus unsupervised K-Means + Silhouette discovery.
+5. **Interactive Web Studio & CLI:** Provide FastAPI interactive sample/BG drawing, matching-focus selection, segmentation preview, and PNG/JSON export.

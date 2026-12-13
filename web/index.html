@@ -170,6 +170,7 @@
         <button type="button" onclick="setRefPreset('orange')" style="padding:5px 9px;font-size:12px;">orange</button>
         <button type="button" onclick="setRefPreset('bottle')" style="padding:5px 9px;font-size:12px;">bottle</button>
         <button type="button" onclick="setRefPreset('carton')" style="padding:5px 9px;font-size:12px;">carton</button>
+        <button type="button" onclick="setRefPreset('BG')" style="padding:5px 9px;font-size:12px;border-color:#f59e0b;color:#fbbf24;">BG Swatch</button>
         <button onclick="clearRefs()">Clear Samples</button>
         <button class="primary" onclick="runAnalysis('one_shot')">Run 1-Shot Match</button>
         <button onclick="runAnalysis('unsupervised')">Auto-Discover (No Sample)</button>
@@ -346,14 +347,15 @@
       references.forEach(r => {
         const x1 = r.x1 * c.width, y1 = r.y1 * c.height;
         const w = (r.x2 - r.x1) * c.width, h = (r.y2 - r.y1) * c.height;
-        ctx.strokeStyle = '#38bdf8';
+        const isBg = r.label.trim().toUpperCase() === 'BG';
+        ctx.strokeStyle = isBg ? '#f59e0b' : '#38bdf8';
         ctx.lineWidth = 3;
         ctx.strokeRect(x1, y1, w, h);
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(x1, Math.max(0, y1 - 22), 110, 22);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = isBg ? '#fbbf24' : '#38bdf8';
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(r.label, x1 + 6, Math.max(15, y1 - 6));
+        ctx.fillText(isBg ? 'BG Swatch' : r.label, x1 + 6, Math.max(15, y1 - 6));
       });
 
       if (dragStart && dragCurr) {
@@ -396,7 +398,9 @@
     });
 
     async function runAnalysis(mode = 'auto') {
-      if (mode === 'one_shot' && references.length === 0) {
+      const refBoxes = references.filter(r => r.label.trim().toUpperCase() !== 'BG');
+      const bgSwatches = references.filter(r => r.label.trim().toUpperCase() === 'BG');
+      if (mode === 'one_shot' && refBoxes.length === 0) {
         setTab('draw');
         document.getElementById('studioNotice').textContent = 'Draw at least 1 sample box on the photo first, or click Auto-Discover.';
         return;
@@ -409,7 +413,8 @@
         one_shot_threshold: parseFloat(document.getElementById('matchThresh').value || '0.58'),
         auto_semantic_hints: document.getElementById('semanticHints').checked,
         refine_with_grabcut: document.getElementById('useGrabcut').checked,
-        references: mode === 'unsupervised' ? [] : references,
+        references: mode === 'unsupervised' ? [] : refBoxes,
+        bg_boxes: bgSwatches,
       };
       const res = await fetch('/api/analyze', {
         method: 'POST',
