@@ -78,6 +78,33 @@ class AnalyzeRequest(BaseModel):
     bg_boxes: list[ReferenceBoxIn] = Field(default_factory=list)
 
 
+_STUDIO_PRESETS: dict[str, dict] = {
+    "demo": {
+        "image_rel": "sample_data/demo_apples_oranges.jpg",
+        "mode": "auto",
+        "expected_classes": 2,
+        "references_px": [],
+    },
+    "real_stack": {
+        "image_rel": "sample_data/1280px-Stack_of_oranges_and_apples.jpg",
+        "mode": "one_shot",
+        "expected_classes": 2,
+        "references_px": [
+            ("orange", 340, 105, 465, 220),
+            ("apple", 895, 180, 1045, 320),
+        ],
+    },
+    "real_bottles": {
+        "image_rel": "sample_data/real_factory_bottles.jpg",
+        "mode": "one_shot",
+        "expected_classes": 1,
+        "references_px": [
+            ("bottle", 176, 128, 204, 167),
+        ],
+    },
+}
+
+
 class ZeroShotStudioState:
     """Holds current active image and analysis outputs for Task 2 Web Studio."""
 
@@ -95,6 +122,42 @@ class ZeroShotStudioState:
         raw = demo_path.read_bytes()
         self.current_image_bgr = _decode_image_bytes(raw)
         self.current_image_name = demo_path.name
+
+    def load_preset(self, preset_name: str) -> tuple[AnalyzeRequest, list[dict]]:
+        spec = _STUDIO_PRESETS.get(preset_name)
+        if spec is None:
+            raise HTTPException(status_code=404, detail=f"Unknown preset '{preset_name}'")
+        if preset_name == "demo":
+            self.load_default_demo()
+        else:
+            img_path = (TASK2_ROOT / spec["image_rel"]).resolve()
+            if not img_path.exists():
+                raise HTTPException(status_code=404, detail=f"Preset image missing: {spec['image_rel']}")
+            self.current_image_bgr = _decode_image_bytes(img_path.read_bytes())
+            self.current_image_name = img_path.name
+
+        assert self.current_image_bgr is not None
+        h, w = self.current_image_bgr.shape[:2]
+        refs_in: list[ReferenceBoxIn] = []
+        refs_json: list[dict] = []
+        for lbl, x1, y1, x2, y2 in spec["references_px"]:
+            ref_obj = ReferenceBoxIn(
+                label=lbl,
+                x1=x1 / max(1.0, float(w)),
+                y1=y1 / max(1.0, float(h)),
+                x2=x2 / max(1.0, float(w)),
+                y2=y2 / max(1.0, float(h)),
+                normalized=True,
+            )
+            refs_in.append(ref_obj)
+            refs_json.append(ref_obj.model_dump())
+
+        req = AnalyzeRequest(
+            mode=spec["mode"],
+            expected_classes=spec["expected_classes"],
+            references=refs_in,
+        )
+        return req, refs_json
 
     def analyze(self, req: AnalyzeRequest) -> dict:
         if self.current_image_bgr is None:
@@ -175,7 +238,16 @@ def create_app(config_path: Path | None = None) -> FastAPI:
     @app.post("/api/load_demo")
     def load_demo():
         state.load_default_demo()
-        return state.analyze(AnalyzeRequest())
+        res = state.analyze(AnalyzeRequest())
+        res["preset_references"] = []
+        return res
+
+    @app.post("/api/load_preset/{preset_name}")
+    def load_preset(preset_name: str):
+        req, refs_json = state.load_preset(preset_name)
+        res = state.analyze(req)
+        res["preset_references"] = refs_json
+        return res
 
     @app.post("/api/upload_image")
     async def upload_image(file: UploadFile = File(...)):

@@ -140,7 +140,9 @@
       <span class="badge-rule">NO YOLO / NO PRE-TRAINED DETECTORS</span>
       <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadPhoto(this)" />
       <button onclick="document.getElementById('imgUpload').click()">Upload Photo</button>
-      <button onclick="loadDemo()">Load 5+5 Fruit Demo</button>
+      <button onclick="loadPreset('demo')">5+5 Demo</button>
+      <button onclick="loadPreset('real_stack')">Real Fruit Stack</button>
+      <button onclick="loadPreset('real_bottles')">Factory Bottles</button>
       <a href="/api/export.png"><button class="primary">Download Annotated PNG</button></a>
     </div>
   </header>
@@ -427,12 +429,19 @@
       setTab('annotated');
     }
 
-    async function loadDemo() {
-      references = [];
+    async function loadPreset(name) {
+      document.getElementById('studioNotice').textContent = `Running preset (${name}) with classical CV...`;
+      const res = await fetch(`/api/load_preset/${encodeURIComponent(name)}`, { method: 'POST' });
+      const data = await res.json();
+      references = (data.preset_references || []).map(r => ({ ...r }));
       renderRefChips();
-      const res = await fetch('/api/load_demo', { method: 'POST' });
-      renderResponse(await res.json());
+      renderResponse(data);
+      document.getElementById('studioNotice').textContent = `Completed (${data.mode_used}) in ${data.elapsed_ms.toFixed(1)} ms.`;
       setTab('annotated');
+    }
+
+    async function loadDemo() {
+      await loadPreset('demo');
     }
 
     async function uploadPhoto(input) {

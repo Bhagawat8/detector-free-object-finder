@@ -211,7 +211,10 @@ def _split_component_watershed(
     """Separate touching items via color+dark-crease seam-attenuated distance transform + watershed."""
     h_full, w_full = comp_mask.shape
     max_side = max(h_full, w_full)
-    if max_side > 300:
+    min_side = min(h_full, w_full)
+    aspect_full = float(max_side) / float(max(1, min_side))
+    # Only downscale massive 2D clusters; preserve full resolution along slim horizontal/vertical strips (e.g. bottles)
+    if max_side > 320 and (min_side > 220 or aspect_full <= 2.2):
         ws = 300.0 / float(max_side)
         w, h = max(24, int(round(w_full * ws))), max(24, int(round(h_full * ws)))
         mask_s = cv2.resize(comp_mask, (w, h), interpolation=cv2.INTER_NEAREST)

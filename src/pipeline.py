@@ -396,7 +396,8 @@ class GuardexZeroShotFinder:
 
             min_p_dim = min(min(p.bbox_work_size) for p in sized_protos if p.bbox_work_size)
             max_side = max(cw, ch)
-            if max_side > 260 and min_p_dim > 24:
+            min_side = min(cw, ch)
+            if max_side > 260 and min_side > 160 and min_p_dim > 24:
                 pyr_split = max(20.0 / float(min_p_dim), min(1.0, 260.0 / float(max_side)))
                 if pyr_split < 0.92:
                     sw = max(24, int(round(cw * pyr_split)))
@@ -651,10 +652,7 @@ class GuardexZeroShotFinder:
         hsv = precomputed_hsv if precomputed_hsv is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
         lab_u8 = precomputed_lab if precomputed_lab is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
         lab = lab_u8.astype(np.float32)
-        gray_w = precomputed_gray if precomputed_gray is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
-        wgx = cv2.Scharr(gray_w, cv2.CV_32F, 1, 0)
-        wgy = cv2.Scharr(gray_w, cv2.CV_32F, 0, 1)
-        work_edge = np.clip(cv2.magnitude(wgx, wgy) * 0.25, 0, 255).astype(np.uint8)
+        work_edge: np.ndarray | None = None
         l_map = lab[:, :, 0]
         a_map = lab[:, :, 1] - 128.0
         b_map = lab[:, :, 2] - 128.0
@@ -672,6 +670,11 @@ class GuardexZeroShotFinder:
             d = proto.descriptor
             # Colorless / white / gray objects use multi-scale classical edge-template matching
             if d.mean_sat < 0.22 and proto.edge_patch_u8 is not None:
+                if work_edge is None:
+                    gray_w = precomputed_gray if precomputed_gray is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+                    wgx = cv2.Scharr(gray_w, cv2.CV_32F, 1, 0)
+                    wgy = cv2.Scharr(gray_w, cv2.CV_32F, 0, 1)
+                    work_edge = np.clip(cv2.magnitude(wgx, wgy) * 0.25, 0, 255).astype(np.uint8)
                 ep = proto.edge_patch_u8
                 eh, ew = ep.shape[:2]
                 if 16 <= ew < ww and 16 <= eh < wh:
@@ -772,7 +775,7 @@ class GuardexZeroShotFinder:
                     )
                     if cand is not None:
                         extra.append(cand)
-                        covered |= full_sm > 0
+                        covered[y0:y1, x0:x1] |= sm > 0
                         next_id += 1
         return extra
 

@@ -8,13 +8,13 @@ Zero-training, 100% classical computer vision object finder built for newly arri
 
 ## Visual Results & Interactive Web Studio
 
-| Live FastAPI Interactive Studio (`http://127.0.0.1:8002` — `431.2 ms` warm CPU) |
+| Live FastAPI Interactive Studio (`http://127.0.0.1:8002` — `419.6 ms` warm CPU) |
 |:---:|
 | ![Guardex Detector-Free Interactive Web Studio](docs/studio_live.png) |
 
-| Unsupervised 5+5 Pairs (`10/10`) | 1-Shot Dense Market Stack (`40` items: `30 orange, 10 apple`) |
+| Unsupervised 5+5 Pairs (`10/10` in `252.8 ms`) | 1-Shot Dense Market Stack (`37` items: `30 orange, 7 apple` in `1.22 s`) |
 |:---:|:---:|
-| ![Unsupervised 5+5 Fruit Touching Pairs](docs/preview_demo_5x5.jpg) | ![1-Shot Real Dense Market Stack (40 items: 30 orange, 10 apple)](docs/preview_real_stack.jpg) |
+| ![Unsupervised 5+5 Fruit Touching Pairs](docs/preview_demo_5x5.jpg) | ![1-Shot Real Dense Market Stack (37 items: 30 orange, 7 apple)](docs/preview_real_stack.jpg) |
 
 | 1-Shot Factory Bottles Crop (`20` clean bottles, `0` lower rail glare) |
 |:---:|
@@ -40,7 +40,7 @@ flowchart LR
 |---|---|---|
 | **Day-Zero New Products** | Interactive 1-shot reference box/patch OR unsupervised K-Means + Silhouette discovery | Zero training datasets, zero annotation delays, works the second a SKU reaches the dock |
 | **Lighting & Wood Grain** | Dual-median spatial filtering (`5x5` LAB plane + `12x12x12` border hist, `3x3` Scharr edges) | Ignores uneven tabletop brightness, shadows, and wooden plank grain without over-blurring contours |
-| **Touching & Stacked Clusters** | Black-Hat dark-crease watershed + `0.5x` color saliency + shadow-resilient directional CIELAB chroma matching | Splits dense fruit piles & recalls deep shadowed maroon back-row apples (`40` items: `30 orange, 10 apple`) |
+| **Touching & Stacked Clusters** | Black-Hat dark-crease watershed + `0.5x` color saliency + shadow-resilient directional CIELAB chroma matching | Splits dense fruit piles & recalls shadowed maroon back-row apples (`37` items: `30 orange, 7 apple` in `1.22 s`) |
 | **Produce, Cartons & Logos** | Rotation-invariant 10-bin LBP + full-image ORB keypoints + multi-scale `matchTemplate` edge fallback | Matches produce peel, colorless white cartons, AND rotated printed labels with zero neural nets |
 | **Cluttered Borders & Glare** | CIELAB chroma + shape aspect glare rejection + dark-shadow chroma lift + `--bg` / UI **BG Swatch** | Suppresses dull rail reflections & slim glints (`20` clean bottles, `0` rail glare), handles overflowing borders |
 | **Multi-Color Same SKU** | Multiple reference boxes per label + `Shape+Texture` clustering profile in UI & CLI | Groups red and green apples together (`SKU-A`) vs citrus or matches a mixed SKU via texture/shape |
@@ -107,7 +107,7 @@ pip install -r requirements.txt
 ```bash
 python run_server.py --host 127.0.0.1 --port 8002
 ```
-Open `http://127.0.0.1:8002` to upload any photo (or load the built-in 5+5 fruit demo), click **Use Sample #1 / #2** (or draw custom 1-shot boxes), choose the **Matching Focus** (`Balanced` vs `Mixed-Color (Texture+Shape)`), switch between **Labeled Result**, **Draw 1-Shot Sample**, and **Segmentation Mask**, and export PNG or JSON reports.
+Open `http://127.0.0.1:8002` to test 1-click presets (**5+5 Demo**, **Real Fruit Stack**, **Factory Bottles** via `POST /api/load_preset/{name}`), upload any photo, click **Use Sample #1 / #2** (or draw custom 1-shot boxes), choose the **Matching Focus** (`Balanced` vs `Mixed-Color (Texture+Shape)`), switch between **Labeled Result**, **Draw 1-Shot Sample**, and **Segmentation Mask**, and export PNG or JSON reports.
 
 ### 3. CLI Usage
 ```bash
@@ -133,7 +133,7 @@ Run standalone inside `task2_zero_shot_finder/`:
 pytest -v
 python benchmark.py
 ```
-Tests enforce zero banned neural imports and verify **13 / 13** scenarios (standalone `pytest -v`): `10/10` touching apples & oranges (unsupervised & 1-shot; `431.2 ms` warm studio UI), `GrabCut Contour Polish`, textured wood planks, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense fruit stacks (`sample_data/1280px-Stack_of_oranges_and_apples.jpg` — `40` items: `30 orange, 10 apple` in `benchmark.py`), real factory bottles (`20` clean bottles, `0` rail glare), rotated patterned labels via ORB keypoints + dull glare rejection, overflowing borders with a `BG` swatch, and FastAPI web studio endpoints.
+Tests enforce zero banned neural imports and verify **13 / 13** scenarios (standalone `pytest -v`): `10/10` touching apples & oranges (unsupervised `252.8 ms` & 1-shot `329.5 ms`; `419.6 ms` warm studio UI), `GrabCut Contour Polish`, textured wood planks, multi-color SKUs, colorless white cartons via edge templates, mixed-color `shape_texture` clustering, real dense fruit stacks (`sample_data/1280px-Stack_of_oranges_and_apples.jpg` — `37` items: `30 orange, 7 apple` in `1215.5 ms`), real factory bottles (`20` clean bottles, `0` rail glare in `356.6 ms`), rotated patterned labels via ORB keypoints + dull glare rejection, overflowing borders with a `BG` swatch, and FastAPI web studio + preset endpoints.
 
 CI runs automatically via [.github/workflows/ci.yml](.github/workflows/ci.yml) (`ruff check .` + `pytest -v`).
 

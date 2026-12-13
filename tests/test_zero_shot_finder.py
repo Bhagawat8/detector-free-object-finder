@@ -88,6 +88,17 @@ def test_task2_web_studio(tmp_path: Path) -> None:
     assert payload["total_found"] == 10
     assert payload["class_counts"] == {"apple": 5, "orange": 5}
 
+    r_demo = client.post("/api/load_preset/demo")
+    assert r_demo.status_code == 200
+    assert r_demo.json()["total_found"] == 10
+
+    if (TASK2_ROOT / "sample_data" / "real_factory_bottles.jpg").exists():
+        r_bot = client.post("/api/load_preset/real_bottles")
+        assert r_bot.status_code == 200
+        b_payload = r_bot.json()
+        assert 20 <= b_payload["class_counts"].get("bottle", 0) <= 32
+        assert len(b_payload["preset_references"]) == 1
+
 
 def test_elongated_bottles_and_uneven_lighting() -> None:
     """Verify elongated items (bottles/cartons) under uneven gradient lighting are not split in half."""
