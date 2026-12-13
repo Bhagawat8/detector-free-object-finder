@@ -1,0 +1,233 @@
+"""Pure classical CV region descriptors: CIELAB/HSV color, LBP texture, HOG edge orientation, and shape."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from .config import DescriptorConfig
+from .region_search import CandidateRegion
+
+
+def _build_riu2_lbp_lut() -> np.ndarray:
+    """Precompute 256->10 lookup table for 8-neighbor rotation-invariant uniform LBP."""
+    lut = np.empty(256, dtype=np.uint8)
+    for val in range(256):
+        bits = [(val >> i) & 1 for i in range(8)]
+        transitions = sum(bits[i] != bits[(i + 1) % 8] for i in range(8))
+        lut[val] = sum(bits) if transitions <= 2 else 9
+    return lut
+
+
+_RIU2_LUT = _build_riu2_lbp_lut()
+
+
+def _compute_lbp_map(gray: np.ndarray) -> np.ndarray:
+    """Compute vectorized 8-neighbor rotation-invariant uniform LBP codes."""
+    g = gray.astype(np.int16)
+    h, w = g.shape
+    padded = np.pad(g, 1, mode="edge")
+    center = padded[1 : h + 1, 1 : w + 1]
+
+    offsets = [
+        (-1, -1),
+        (-1, 0),
+        (-1, 1),
+        (0, 1),
+        (1, 1),
+        (1, 0),
+        (1, -1),
+        (0, -1),
+    ]
+    code = np.zeros((h, w), dtype=np.uint8)
+    for bit_idx, (dy, dx) in enumerate(offsets):
+        nb = padded[1 + dy : h + 1 + dy, 1 + dx : w + 1 + dx]
+        code |= ((nb >= center + 2).astype(np.uint8) << bit_idx)
+    return _RIU2_LUT[code]
+
+
+@dataclass
+class RegionDescriptor:
+    """Compact classical feature representation of a candidate image region."""
+
+    color_vec: np.ndarray
+    texture_vec: np.ndarray
+    shape_vec: np.ndarray
+    edge_vec: np.ndarray
+    hue_hist: np.ndarray
+    lab_ab_med: tuple[float, float]
+    lab_angle_deg: float
+    mean_sat: float
+    roughness: float
+    circularity: float
+
+
+def compute_region_descriptor(
+    work_bgr: np.ndarray,
+    mask_work: np.ndarray,
+    circularity: float,
+    solidity: float,
+    aspect_ratio: float,
+    area_ratio: float,
+    config: DescriptorConfig,
+    precomputed_hsv: np.ndarray | None = None,
+    precomputed_lab: np.ndarray | None = None,
+    precomputed_lbp: np.ndarray | None = None,
+    precomputed_lap: np.ndarray | None = None,
+    precomputed_grad: tuple[np.ndarray, np.ndarray] | None = None,
+) -> RegionDescriptor:
+    """Extract normalized classical color, texture, edge orientation, and shape descriptors."""
+    hsv = precomputed_hsv if precomputed_hsv is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
+    lab = precomputed_lab if precomputed_lab is not None else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
+
+    if precomputed_lbp is None or precomputed_lap is None or precomputed_grad is None:
+        gray = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+        lbp_map = _compute_lbp_map(gray) if precomputed_lbp is None else precomputed_lbp
+        lap_map = np.abs(cv2.Laplacian(gray, cv2.CV_32F, ksize=3)) if precomputed_lap is None else precomputed_lap
+        if precomputed_grad is None:
+            gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+            gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+            grad_mag = cv2.magnitude(gx, gy)
+            grad_ang = np.degrees(np.arctan2(gy, gx)) % 180.0
+        else:
+            grad_mag, grad_ang = precomputed_grad
+    else:
+        lbp_map = precomputed_lbp
+        lap_map = precomputed_lap
+        grad_mag, grad_ang = precomputed_grad
+
+    fg = mask_work > 0
+    if not np.any(fg):
+        fg = np.ones(work_bgr.shape[:2], dtype=bool)
+
+    valid_color = fg & ~((hsv[:, :, 2] > 240) & (hsv[:, :, 1] < 38)) & (hsv[:, :, 2] > 24)
+    if np.count_nonzero(valid_color) < max(16, int(0.15 * np.count_nonzero(fg))):
+        valid_color = fg
+
+    h_vals = hsv[:, :, 0][valid_color]
+    s_vals = hsv[:, :, 1][valid_color].astype(np.float32) / 255.0
+    hue_hist, _ = np.histogram(
+        h_vals,
+        bins=config.hue_bins,
+        range=(0, 180),
+        weights=np.maximum(0.12, s_vals),
+    )
+    hue_hist = hue_hist.astype(np.float32)
+    hue_sum = float(hue_hist.sum())
+    if hue_sum > 0:
+        hue_hist /= hue_sum
+
+    a_vals = lab[:, :, 1][valid_color].astype(np.float32) - 128.0
+    b_vals = lab[:, :, 2][valid_color].astype(np.float32) - 128.0
+    med_a = float(np.median(a_vals))
+    med_b = float(np.median(b_vals))
+    iqr_a = float(np.percentile(a_vals, 75) - np.percentile(a_vals, 25))
+    iqr_b = float(np.percentile(b_vals, 75) - np.percentile(b_vals, 25))
+    lab_angle = float(np.degrees(np.arctan2(med_b, med_a)))
+    chroma_mag = float(np.hypot(med_a, med_b)) / 90.0
+    mean_sat = float(np.mean(s_vals))
+
+    lab_summary = np.array(
+        [
+            med_a / 64.0,
+            med_b / 64.0,
+            np.cos(np.radians(lab_angle)) * min(1.0, chroma_mag),
+            np.sin(np.radians(lab_angle)) * min(1.0, chroma_mag),
+            mean_sat,
+            iqr_a / 40.0,
+            iqr_b / 40.0,
+        ],
+        dtype=np.float32,
+    )
+    color_vec = np.concatenate([hue_hist * 1.4, lab_summary])
+
+    eroded = cv2.erode(mask_work, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))) > 0
+    tex_mask = eroded if np.count_nonzero(eroded) >= 24 else fg
+
+    lbp_vals = lbp_map[tex_mask]
+    lbp_hist, _ = np.histogram(lbp_vals, bins=config.lbp_bins, range=(0, 10))
+    lbp_hist = lbp_hist.astype(np.float32)
+    if float(lbp_hist.sum()) > 0:
+        lbp_hist /= float(lbp_hist.sum())
+
+    lap_vals = lap_map[tex_mask]
+    roughness = float(np.percentile(lap_vals, 85)) / 40.0
+    rough_mean = float(np.mean(lap_vals)) / 30.0
+    texture_vec = np.concatenate([lbp_hist * 1.2, np.array([roughness, rough_mean], dtype=np.float32)])
+
+    # Classical 8-bin HOG-style orientation histogram around dilated region contour
+    dil = cv2.dilate(mask_work, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) > 0
+    edge_hist, _ = np.histogram(
+        grad_ang[dil],
+        bins=8,
+        range=(0.0, 180.0),
+        weights=grad_mag[dil],
+    )
+    edge_vec = edge_hist.astype(np.float32)
+    if float(edge_vec.sum()) > 0:
+        edge_vec /= float(edge_vec.sum())
+
+    shape_vec = np.array(
+        [
+            float(circularity),
+            float(solidity),
+            float(aspect_ratio),
+            min(1.0, float(area_ratio) * 10.0),
+        ],
+        dtype=np.float32,
+    )
+
+    return RegionDescriptor(
+        color_vec=color_vec,
+        texture_vec=texture_vec,
+        shape_vec=shape_vec,
+        edge_vec=edge_vec,
+        hue_hist=hue_hist,
+        lab_ab_med=(med_a, med_b),
+        lab_angle_deg=lab_angle,
+        mean_sat=mean_sat,
+        roughness=roughness,
+        circularity=float(circularity),
+    )
+
+
+def describe_candidates(
+    work_bgr: np.ndarray,
+    candidates: list[CandidateRegion],
+    config: DescriptorConfig,
+) -> list[RegionDescriptor]:
+    """Batch-extract classical descriptors across all candidate regions reusing image transforms."""
+    if not candidates:
+        return []
+    hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
+    lab = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
+    gray = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+    lbp = _compute_lbp_map(gray)
+    lap = np.abs(cv2.Laplacian(gray, cv2.CV_32F, ksize=3))
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    grad_mag = cv2.magnitude(gx, gy)
+    grad_ang = np.degrees(np.arctan2(gy, gx)) % 180.0
+    total_px = float(work_bgr.shape[0] * work_bgr.shape[1])
+
+    out: list[RegionDescriptor] = []
+    for cand in candidates:
+        out.append(
+            compute_region_descriptor(
+                work_bgr=work_bgr,
+                mask_work=cand.mask_work,
+                circularity=cand.circularity,
+                solidity=cand.solidity,
+                aspect_ratio=cand.aspect_ratio,
+                area_ratio=float(cand.area_px_work) / max(1.0, total_px),
+                config=config,
+                precomputed_hsv=hsv,
+                precomputed_lab=lab,
+                precomputed_lbp=lbp,
+                precomputed_lap=lap,
+                precomputed_grad=(grad_mag, grad_ang),
+            )
+        )
+    return out

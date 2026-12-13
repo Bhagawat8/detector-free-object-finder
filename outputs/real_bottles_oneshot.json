@@ -1,0 +1,711 @@
+{
+  "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\real_factory_bottles.jpg",
+  "mode_used": "1-shot classical (1 ref)",
+  "elapsed_ms": 626.7,
+  "total_found": 35,
+  "class_counts": {
+    "bottle": 35
+  },
+  "instances": [
+    {
+      "id": 1,
+      "label": "bottle",
+      "confidence": 0.74,
+      "bbox": [
+        25,
+        97,
+        68,
+        137
+      ],
+      "color_score": 0.826,
+      "texture_score": 0.662,
+      "shape_score": 0.569,
+      "lab_ab_med": [
+        -22.0,
+        30.0
+      ],
+      "circularity": 0.472,
+      "roughness": 0.3
+    },
+    {
+      "id": 2,
+      "label": "bottle",
+      "confidence": 0.72,
+      "bbox": [
+        366,
+        40,
+        418,
+        109
+      ],
+      "color_score": 0.765,
+      "texture_score": 0.854,
+      "shape_score": 0.396,
+      "lab_ab_med": [
+        -23.0,
+        29.0
+      ],
+      "circularity": 0.298,
+      "roughness": 1.35
+    },
+    {
+      "id": 3,
+      "label": "bottle",
+      "confidence": 0.791,
+      "bbox": [
+        340,
+        97,
+        374,
+        146
+      ],
+      "color_score": 0.827,
+      "texture_score": 0.928,
+      "shape_score": 0.489,
+      "lab_ab_med": [
+        -21.0,
+        27.0
+      ],
+      "circularity": 0.38,
+      "roughness": 1.15
+    },
+    {
+      "id": 4,
+      "label": "bottle",
+      "confidence": 0.793,
+      "bbox": [
+        384,
+        97,
+        447,
+        145
+      ],
+      "color_score": 0.794,
+      "texture_score": 0.932,
+      "shape_score": 0.604,
+      "lab_ab_med": [
+        -22.0,
+        27.0
+      ],
+      "circularity": 0.516,
+      "roughness": 0.85
+    },
+    {
+      "id": 5,
+      "label": "bottle",
+      "confidence": 0.799,
+      "bbox": [
+        669,
+        51,
+        709,
+        103
+      ],
+      "color_score": 0.816,
+      "texture_score": 0.953,
+      "shape_score": 0.537,
+      "lab_ab_med": [
+        -6.0,
+        14.0
+      ],
+      "circularity": 0.376,
+      "roughness": 0.9
+    },
+    {
+      "id": 6,
+      "label": "bottle",
+      "confidence": 0.849,
+      "bbox": [
+        779,
+        35,
+        839,
+        88
+      ],
+      "color_score": 0.972,
+      "texture_score": 0.854,
+      "shape_score": 0.449,
+      "lab_ab_med": [
+        -14.0,
+        20.0
+      ],
+      "circularity": 0.21,
+      "roughness": 0.65
+    },
+    {
+      "id": 7,
+      "label": "bottle",
+      "confidence": 0.821,
+      "bbox": [
+        318,
+        67,
+        347,
+        141
+      ],
+      "color_score": 0.88,
+      "texture_score": 0.949,
+      "shape_score": 0.462,
+      "lab_ab_med": [
+        -19.0,
+        25.0
+      ],
+      "circularity": 0.282,
+      "roughness": 0.9
+    },
+    {
+      "id": 8,
+      "label": "bottle",
+      "confidence": 0.667,
+      "bbox": [
+        658,
+        7,
+        696,
+        51
+      ],
+      "color_score": 0.6,
+      "texture_score": 0.823,
+      "shape_score": 0.677,
+      "lab_ab_med": [
+        -2.0,
+        7.0
+      ],
+      "circularity": 0.528,
+      "roughness": 1.378
+    },
+    {
+      "id": 9,
+      "label": "bottle",
+      "confidence": 0.614,
+      "bbox": [
+        357,
+        176,
+        476,
+        200
+      ],
+      "color_score": 0.737,
+      "texture_score": 0.607,
+      "shape_score": 0.229,
+      "lab_ab_med": [
+        -7.0,
+        19.0
+      ],
+      "circularity": 0.343,
+      "roughness": 6.45
+    },
+    {
+      "id": 10,
+      "label": "bottle",
+      "confidence": 0.788,
+      "bbox": [
+        384,
+        1,
+        457,
+        77
+      ],
+      "color_score": 0.828,
+      "texture_score": 0.831,
+      "shape_score": 0.603,
+      "lab_ab_med": [
+        -22.0,
+        29.0
+      ],
+      "circularity": 0.469,
+      "roughness": 0.6
+    },
+    {
+      "id": 11,
+      "label": "bottle",
+      "confidence": 0.821,
+      "bbox": [
+        1,
+        1,
+        20,
+        58
+      ],
+      "color_score": 0.851,
+      "texture_score": 0.974,
+      "shape_score": 0.522,
+      "lab_ab_med": [
+        -10.0,
+        18.0
+      ],
+      "circularity": 0.385,
+      "roughness": 0.95
+    },
+    {
+      "id": 12,
+      "label": "bottle",
+      "confidence": 0.801,
+      "bbox": [
+        3,
+        46,
+        36,
+        118
+      ],
+      "color_score": 0.884,
+      "texture_score": 0.763,
+      "shape_score": 0.583,
+      "lab_ab_med": [
+        -17.0,
+        25.0
+      ],
+      "circularity": 0.529,
+      "roughness": 0.45
+    },
+    {
+      "id": 13,
+      "label": "bottle",
+      "confidence": 0.962,
+      "bbox": [
+        177,
+        130,
+        204,
+        167
+      ],
+      "color_score": 0.983,
+      "texture_score": 0.931,
+      "shape_score": 0.938,
+      "lab_ab_med": [
+        -15.0,
+        19.5
+      ],
+      "circularity": 0.747,
+      "roughness": 0.85
+    },
+    {
+      "id": 14,
+      "label": "bottle",
+      "confidence": 0.791,
+      "bbox": [
+        97,
+        119,
+        119,
+        159
+      ],
+      "color_score": 0.878,
+      "texture_score": 0.731,
+      "shape_score": 0.587,
+      "lab_ab_med": [
+        -19.0,
+        25.0
+      ],
+      "circularity": 0.462,
+      "roughness": 0.4
+    },
+    {
+      "id": 15,
+      "label": "bottle",
+      "confidence": 0.797,
+      "bbox": [
+        74,
+        114,
+        102,
+        156
+      ],
+      "color_score": 0.876,
+      "texture_score": 0.757,
+      "shape_score": 0.594,
+      "lab_ab_med": [
+        -19.0,
+        24.0
+      ],
+      "circularity": 0.397,
+      "roughness": 0.45
+    },
+    {
+      "id": 16,
+      "label": "bottle",
+      "confidence": 0.809,
+      "bbox": [
+        123,
+        126,
+        143,
+        162
+      ],
+      "color_score": 0.878,
+      "texture_score": 0.75,
+      "shape_score": 0.668,
+      "lab_ab_med": [
+        -19.0,
+        26.0
+      ],
+      "circularity": 0.533,
+      "roughness": 0.45
+    },
+    {
+      "id": 17,
+      "label": "bottle",
+      "confidence": 0.796,
+      "bbox": [
+        473,
+        96,
+        497,
+        128
+      ],
+      "color_score": 0.884,
+      "texture_score": 0.707,
+      "shape_score": 0.63,
+      "lab_ab_med": [
+        -19.0,
+        24.0
+      ],
+      "circularity": 0.453,
+      "roughness": 0.4
+    },
+    {
+      "id": 18,
+      "label": "bottle",
+      "confidence": 0.806,
+      "bbox": [
+        492,
+        91,
+        520,
+        129
+      ],
+      "color_score": 0.87,
+      "texture_score": 0.794,
+      "shape_score": 0.613,
+      "lab_ab_med": [
+        -19.0,
+        23.0
+      ],
+      "circularity": 0.472,
+      "roughness": 0.5
+    },
+    {
+      "id": 19,
+      "label": "bottle",
+      "confidence": 0.836,
+      "bbox": [
+        285,
+        120,
+        306,
+        157
+      ],
+      "color_score": 0.881,
+      "texture_score": 0.819,
+      "shape_score": 0.711,
+      "lab_ab_med": [
+        -19.0,
+        22.0
+      ],
+      "circularity": 0.647,
+      "roughness": 0.6
+    },
+    {
+      "id": 20,
+      "label": "bottle",
+      "confidence": 0.808,
+      "bbox": [
+        261,
+        123,
+        280,
+        157
+      ],
+      "color_score": 0.914,
+      "texture_score": 0.712,
+      "shape_score": 0.596,
+      "lab_ab_med": [
+        -18.0,
+        21.0
+      ],
+      "circularity": 0.405,
+      "roughness": 0.4
+    },
+    {
+      "id": 21,
+      "label": "bottle",
+      "confidence": 0.863,
+      "bbox": [
+        202,
+        128,
+        219,
+        167
+      ],
+      "color_score": 0.932,
+      "texture_score": 0.867,
+      "shape_score": 0.635,
+      "lab_ab_med": [
+        -17.0,
+        21.0
+      ],
+      "circularity": 0.552,
+      "roughness": 0.693
+    },
+    {
+      "id": 22,
+      "label": "bottle",
+      "confidence": 0.731,
+      "bbox": [
+        355,
+        102,
+        400,
+        148
+      ],
+      "color_score": 0.742,
+      "texture_score": 0.855,
+      "shape_score": 0.531,
+      "lab_ab_med": [
+        -22.0,
+        27.0
+      ],
+      "circularity": 0.421,
+      "roughness": 0.65
+    },
+    {
+      "id": 23,
+      "label": "bottle",
+      "confidence": 0.907,
+      "bbox": [
+        139,
+        126,
+        172,
+        167
+      ],
+      "color_score": 0.943,
+      "texture_score": 0.984,
+      "shape_score": 0.691,
+      "lab_ab_med": [
+        -11.0,
+        17.0
+      ],
+      "circularity": 0.541,
+      "roughness": 1.0
+    },
+    {
+      "id": 24,
+      "label": "bottle",
+      "confidence": 0.706,
+      "bbox": [
+        360,
+        30,
+        385,
+        69
+      ],
+      "color_score": 0.761,
+      "texture_score": 0.779,
+      "shape_score": 0.429,
+      "lab_ab_med": [
+        -23.0,
+        29.0
+      ],
+      "circularity": 0.352,
+      "roughness": 1.637
+    },
+    {
+      "id": 25,
+      "label": "bottle",
+      "confidence": 0.797,
+      "bbox": [
+        398,
+        65,
+        429,
+        98
+      ],
+      "color_score": 0.852,
+      "texture_score": 0.881,
+      "shape_score": 0.509,
+      "lab_ab_med": [
+        -20.0,
+        26.0
+      ],
+      "circularity": 0.417,
+      "roughness": 1.265
+    },
+    {
+      "id": 26,
+      "label": "bottle",
+      "confidence": 0.754,
+      "bbox": [
+        333,
+        39,
+        353,
+        72
+      ],
+      "color_score": 0.844,
+      "texture_score": 0.703,
+      "shape_score": 0.532,
+      "lab_ab_med": [
+        -16.0,
+        25.0
+      ],
+      "circularity": 0.483,
+      "roughness": 2.085
+    },
+    {
+      "id": 27,
+      "label": "bottle",
+      "confidence": 0.709,
+      "bbox": [
+        353,
+        59,
+        379,
+        118
+      ],
+      "color_score": 0.782,
+      "texture_score": 0.791,
+      "shape_score": 0.363,
+      "lab_ab_med": [
+        -24.0,
+        31.0
+      ],
+      "circularity": 0.242,
+      "roughness": 0.65
+    },
+    {
+      "id": 28,
+      "label": "bottle",
+      "confidence": 0.763,
+      "bbox": [
+        316,
+        116,
+        348,
+        152
+      ],
+      "color_score": 0.789,
+      "texture_score": 0.846,
+      "shape_score": 0.568,
+      "lab_ab_med": [
+        -20.0,
+        21.0
+      ],
+      "circularity": 0.428,
+      "roughness": 0.65
+    },
+    {
+      "id": 29,
+      "label": "bottle",
+      "confidence": 0.688,
+      "bbox": [
+        275,
+        163,
+        361,
+        181
+      ],
+      "color_score": 0.79,
+      "texture_score": 0.791,
+      "shape_score": 0.225,
+      "lab_ab_med": [
+        -4.0,
+        6.0
+      ],
+      "circularity": 0.23,
+      "roughness": 0.55
+    },
+    {
+      "id": 30,
+      "label": "bottle",
+      "confidence": 0.785,
+      "bbox": [
+        728,
+        59,
+        749,
+        94
+      ],
+      "color_score": 0.807,
+      "texture_score": 0.882,
+      "shape_score": 0.587,
+      "lab_ab_med": [
+        -21.0,
+        26.0
+      ],
+      "circularity": 0.367,
+      "roughness": 0.738
+    },
+    {
+      "id": 31,
+      "label": "bottle",
+      "confidence": 0.831,
+      "bbox": [
+        701,
+        61,
+        728,
+        95
+      ],
+      "color_score": 0.91,
+      "texture_score": 0.858,
+      "shape_score": 0.537,
+      "lab_ab_med": [
+        -18.0,
+        21.0
+      ],
+      "circularity": 0.316,
+      "roughness": 0.7
+    },
+    {
+      "id": 32,
+      "label": "bottle",
+      "confidence": 0.65,
+      "bbox": [
+        781,
+        109,
+        810,
+        139
+      ],
+      "color_score": 0.696,
+      "texture_score": 0.773,
+      "shape_score": 0.336,
+      "lab_ab_med": [
+        -3.0,
+        8.0
+      ],
+      "circularity": 0.327,
+      "roughness": 0.5
+    },
+    {
+      "id": 33,
+      "label": "bottle",
+      "confidence": 0.607,
+      "bbox": [
+        800,
+        109,
+        839,
+        135
+      ],
+      "color_score": 0.695,
+      "texture_score": 0.451,
+      "shape_score": 0.53,
+      "lab_ab_med": [
+        -3.0,
+        8.0
+      ],
+      "circularity": 0.509,
+      "roughness": 0.25
+    },
+    {
+      "id": 34,
+      "label": "bottle",
+      "confidence": 0.629,
+      "bbox": [
+        761,
+        113,
+        792,
+        139
+      ],
+      "color_score": 0.667,
+      "texture_score": 0.52,
+      "shape_score": 0.653,
+      "lab_ab_med": [
+        -2.0,
+        5.0
+      ],
+      "circularity": 0.589,
+      "roughness": 0.275
+    },
+    {
+      "id": 35,
+      "label": "bottle",
+      "confidence": 0.666,
+      "bbox": [
+        621,
+        116,
+        696,
+        172
+      ],
+      "color_score": 0.692,
+      "texture_score": 0.751,
+      "shape_score": 0.469,
+      "lab_ab_med": [
+        -3.0,
+        8.0
+      ],
+      "circularity": 0.513,
+      "roughness": 0.55
+    }
+  ]
+}

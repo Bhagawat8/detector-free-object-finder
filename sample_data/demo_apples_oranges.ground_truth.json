@@ -1,0 +1,102 @@
+{
+  "image_path": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\demo_apples_oranges.jpg",
+  "width": 1024,
+  "height": 720,
+  "counts": {
+    "apple": 5,
+    "orange": 5
+  },
+  "total_items": 10,
+  "instances": [
+    {
+      "label": "apple",
+      "bbox": [
+        134,
+        156,
+        246,
+        264
+      ]
+    },
+    {
+      "label": "apple",
+      "bbox": [
+        248,
+        171,
+        356,
+        277
+      ]
+    },
+    {
+      "label": "orange",
+      "bbox": [
+        440,
+        140,
+        550,
+        250
+      ]
+    },
+    {
+      "label": "orange",
+      "bbox": [
+        556,
+        155,
+        668,
+        265
+      ]
+    },
+    {
+      "label": "apple",
+      "bbox": [
+        758,
+        160,
+        872,
+        270
+      ]
+    },
+    {
+      "label": "orange",
+      "bbox": [
+        165,
+        421,
+        275,
+        529
+      ]
+    },
+    {
+      "label": "apple",
+      "bbox": [
+        276,
+        434,
+        388,
+        542
+      ]
+    },
+    {
+      "label": "orange",
+      "bbox": [
+        478,
+        428,
+        592,
+        542
+      ]
+    },
+    {
+      "label": "apple",
+      "bbox": [
+        660,
+        412,
+        770,
+        518
+      ]
+    },
+    {
+      "label": "orange",
+      "bbox": [
+        791,
+        436,
+        899,
+        544
+      ]
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\demo_apples_oranges.jpg",
+  "mode_used": "unsupervised classical discovery",
+  "elapsed_ms": 549.12,
+  "total_found": 10,
+  "class_counts": {
+    "orange": 5,
+    "apple": 5
+  },
+  "instances": [
+    {
+      "id": 1,
+      "label": "orange",
+      "confidence": 0.956,
+      "bbox": [
+        556,
+        155,
+        669,
+        267
+      ],
+      "color_score": 0.985,
+      "texture_score": 0.976,
+      "shape_score": 0.987,
+      "lab_ab_med": [
+        28.0,
+        55.0
+      ],
+      "circularity": 0.995,
+      "roughness": 1.55
+    },
+    {
+      "id": 2,
+      "label": "orange",
+      "confidence": 0.965,
+      "bbox": [
+        439,
+        140,
+        551,
+        252
+      ],
+      "color_score": 1.0,
+      "texture_score": 1.0,
+      "shape_score": 1.0,
+      "lab_ab_med": [
+        28.0,
+        54.0
+      ],
+      "circularity": 0.995,
+      "roughness": 1.6
+    },
+    {
+      "id": 3,
+      "label": "apple",
+      "confidence": 0.934,
+      "bbox": [
+        133,
+        156,
+        247,
+        266
+      ],
+      "color_score": 0.978,
+      "texture_score": 0.995,
+      "shape_score": 0.973,
+      "lab_ab_med": [
+        47.0,
+        32.0
+      ],
+      "circularity": 0.999,
+      "roughness": 0.2
+    },
+    {
+      "id": 4,
+      "label": "apple",
+      "confidence": 0.937,
+      "bbox": [
+        247,
+        171,
+        357,
+        278
+      ],
+      "color_score": 1.0,
+      "texture_score": 1.0,
+      "shape_score": 1.0,
+      "lab_ab_med": [
+        46.0,
+        31.0
+      ],
+      "circularity": 0.993,
+      "roughness": 0.2
+    },
+    {
+      "id": 5,
+      "label": "apple",
+      "confidence": 0.871,
+      "bbox": [
+        757,
+        159,
+        878,
+        276
+      ],
+      "color_score": 0.984,
+      "texture_score": 0.92,
+      "shape_score": 0.976,
+      "lab_ab_med": [
+        45.0,
+        31.0
+      ],
+      "circularity": 0.978,
+      "roughness": 0.25
+    },
+    {
+      "id": 6,
+      "label": "apple",
+      "confidence": 0.924,
+      "bbox": [
+        659,
+        411,
+        773,
+        521
+      ],
+      "color_score": 0.985,
+      "texture_score": 0.945,
+      "shape_score": 0.974,
+      "lab_ab_med": [
+        45.0,
+        31.0
+      ],
+      "circularity": 0.995,
+      "roughness": 0.25
+    },
+    {
+      "id": 7,
+      "label": "apple",
+      "confidence": 0.922,
+      "bbox": [
+        278,
+        437,
+        386,
+        540
+      ],
+      "color_score": 0.958,
+      "texture_score": 0.968,
+      "shape_score": 0.958,
+      "lab_ab_med": [
+        48.0,
+        33.0
+      ],
+      "circularity": 0.991,
+      "roughness": 0.15
+    },
+    {
+      "id": 8,
+      "label": "orange",
+      "confidence": 0.959,
+      "bbox": [
+        164,
+        420,
+        276,
+        530
+      ],
+      "color_score": 0.985,
+      "texture_score": 1.0,
+      "shape_score": 0.991,
+      "lab_ab_med": [
+        28.0,
+        55.0
+      ],
+      "circularity": 0.992,
+      "roughness": 1.6
+    },
+    {
+      "id": 9,
+      "label": "orange",
+      "confidence": 0.936,
+      "bbox": [
+        477,
+        427,
+        596,
+        545
+      ],
+      "color_score": 0.979,
+      "texture_score": 0.975,
+      "shape_score": 0.986,
+      "lab_ab_med": [
+        27.0,
+        53.0
+      ],
+      "circularity": 0.997,
+      "roughness": 1.65
+    },
+    {
+      "id": 10,
+      "label": "orange",
+      "confidence": 0.958,
+      "bbox": [
+        790,
+        435,
+        901,
+        546
+      ],
+      "color_score": 0.985,
+      "texture_score": 0.976,
+      "shape_score": 0.992,
+      "lab_ab_med": [
+        27.0,
+        54.0
+      ],
+      "circularity": 1.0,
+      "roughness": 1.65
+    }
+  ]
+}

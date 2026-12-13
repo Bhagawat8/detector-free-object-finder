@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guardex Edge | Detector-Free SKU Finder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2338bdf8'/></svg>" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-alt: #172033;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --orange: #f97316;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 { font-size: 16px; margin: 0; }
+    .brand span { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, select, input[type="text"], input[type="number"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0284c7; }
+    button.primary:hover { background: #0369a1; }
+    button.tab-active { background: #1e293b; border-color: var(--accent); color: var(--accent); }
+    main {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      padding: 16px 22px;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1080px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pill-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .pill {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .pill strong { color: var(--accent); font-size: 16px; margin-left: 6px; }
+    .viewer {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .viewer img, .viewer canvas { max-width: 100%; height: auto; display: block; }
+    canvas#drawCanvas { cursor: crosshair; }
+    .ref-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .chip button { padding: 1px 6px; font-size: 11px; border: none; background: transparent; color: #f87171; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .scroll { max-height: 340px; overflow-y: auto; }
+    .badge-rule {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>GUARDEX EDGE — DETECTOR-FREE NEW-SKU FINDER (TASK 2)</h1>
+      <span>Pure Classical Computer Vision: LAB/HSV Color + Rotation-Invariant LBP Texture + Seam Watershed</span>
+    </div>
+    <div class="controls">
+      <span class="badge-rule">NO YOLO / NO PRE-TRAINED DETECTORS</span>
+      <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadPhoto(this)" />
+      <button onclick="document.getElementById('imgUpload').click()">Upload Photo</button>
+      <button onclick="loadDemo()">Load 5+5 Fruit Demo</button>
+      <a href="/api/export.png"><button class="primary">Download Annotated PNG</button></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>
+        <span>Visual Inspection & 1-Shot Enrollment</span>
+        <span style="display:flex;gap:6px;">
+          <button id="tabAnnotated" class="tab-active" onclick="setTab('annotated')">Labeled Result</button>
+          <button id="tabDraw" onclick="setTab('draw')">Draw 1-Shot Sample</button>
+          <button id="tabMask" onclick="setTab('mask')">Segmentation Mask</button>
+        </span>
+      </h2>
+
+      <div class="pill-row" id="summaryPills"></div>
+
+      <div class="viewer">
+        <img id="resultImg" alt="Annotated Result" />
+        <canvas id="drawCanvas" role="img" aria-label="Interactive 1-shot sample canvas" style="display:none"></canvas>
+        <img id="maskImg" style="display:none" alt="Mask Preview" />
+      </div>
+
+      <div class="ref-row">
+        <input type="text" id="refLabelInput" value="NewSKU" placeholder="Label for dragged box (e.g. apple)" style="width:150px;" />
+        <button type="button" onclick="setRefPreset('apple')" style="padding:5px 9px;font-size:12px;">apple</button>
+        <button type="button" onclick="setRefPreset('orange')" style="padding:5px 9px;font-size:12px;">orange</button>
+        <button type="button" onclick="setRefPreset('bottle')" style="padding:5px 9px;font-size:12px;">bottle</button>
+        <button type="button" onclick="setRefPreset('carton')" style="padding:5px 9px;font-size:12px;">carton</button>
+        <button onclick="clearRefs()">Clear Samples</button>
+        <button class="primary" onclick="runAnalysis('one_shot')">Run 1-Shot Match</button>
+        <button onclick="runAnalysis('unsupervised')">Auto-Discover (No Sample)</button>
+      </div>
+      <div id="studioNotice" style="margin-top:6px;font-size:12px;color:var(--accent);">Switch to "Draw 1-Shot Sample" to box one example item, or click Auto-Discover.</div>
+      <div class="ref-row" id="refChips"></div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <h2><span>Classical Engine Controls</span><span id="latencyText">- ms</span></h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;">
+          <label style="display:flex;flex-direction:column;gap:4px;color:var(--muted);">
+            Expected Classes (0 = Auto)
+            <input type="number" id="expectedClasses" value="2" min="0" max="10" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;color:var(--muted);">
+            1-Shot Match Threshold
+            <input type="number" id="matchThresh" value="0.58" min="0.1" max="0.95" step="0.02" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;color:var(--muted);grid-column:span 2;">
+            Matching Focus
+            <select id="featureProfile">
+              <option value="balanced">Balanced (Color + Texture + Shape)</option>
+              <option value="shape_texture">Mixed-Color SKUs (Texture + Shape + Edge)</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;color:var(--text);">
+            <input type="checkbox" id="semanticHints" checked /> Smart Produce Labels (Apple/Orange)
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;color:var(--text);">
+            <input type="checkbox" id="useGrabcut" /> GrabCut Contour Polish
+          </label>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+          <button onclick="downloadJson()">Export JSON Report</button>
+          <button class="primary" onclick="runAnalysis('auto')">Re-Run Analysis</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Detected Instances & Classical Descriptors</span><span id="modeUsed">-</span></h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Label</th>
+                <th>Conf</th>
+                <th>Color</th>
+                <th>Tex</th>
+                <th>Shape</th>
+                <th>LAB (a*,b*)</th>
+                <th>1-Shot</th>
+              </tr>
+            </thead>
+            <tbody id="instTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentTab = 'annotated';
+    let latestData = null;
+    let rawImageObj = new Image();
+    let references = []; // {label, x1, y1, x2, y2, normalized: true}
+    let dragStart = null;
+    let dragCurr = null;
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabAnnotated').className = tab === 'annotated' ? 'tab-active' : '';
+      document.getElementById('tabDraw').className = tab === 'draw' ? 'tab-active' : '';
+      document.getElementById('tabMask').className = tab === 'mask' ? 'tab-active' : '';
+
+      document.getElementById('resultImg').style.display = tab === 'annotated' ? 'block' : 'none';
+      document.getElementById('drawCanvas').style.display = tab === 'draw' ? 'block' : 'none';
+      document.getElementById('maskImg').style.display = tab === 'mask' ? 'block' : 'none';
+
+      if (tab === 'draw') renderDrawCanvas();
+    }
+
+    function renderResponse(data) {
+      latestData = data;
+      document.getElementById('resultImg').src = data.annotated_image;
+      document.getElementById('maskImg').src = data.mask_image;
+      document.getElementById('latencyText').textContent = `${data.elapsed_ms.toFixed(1)} ms`;
+      document.getElementById('modeUsed').textContent = data.mode_used;
+
+      rawImageObj = new Image();
+      rawImageObj.onload = () => {
+        const c = document.getElementById('drawCanvas');
+        c.width = rawImageObj.naturalWidth || data.width;
+        c.height = rawImageObj.naturalHeight || data.height;
+        renderDrawCanvas();
+      };
+      rawImageObj.src = data.raw_image;
+
+      const pills = [`<div class="pill">Total Found<strong>${data.total_found}</strong></div>`];
+      for (const [k, v] of Object.entries(data.class_counts || {})) {
+        pills.push(`<div class="pill">${k}<strong>${v}</strong></div>`);
+      }
+      document.getElementById('summaryPills').innerHTML = pills.join('');
+
+      const tbody = document.getElementById('instTable');
+      tbody.innerHTML = (data.instances || []).map(inst => `
+        <tr>
+          <td>#${inst.id}</td>
+          <td><strong>${inst.label}</strong></td>
+          <td>${inst.confidence.toFixed(2)}</td>
+          <td>${inst.color_score.toFixed(2)}</td>
+          <td>${inst.texture_score.toFixed(2)}</td>
+          <td>${inst.shape_score.toFixed(2)}</td>
+          <td>(${inst.lab_ab_med[0]}, ${inst.lab_ab_med[1]})</td>
+          <td><button type="button" onclick="enrollFromInstance(${inst.id})" style="padding:3px 7px;font-size:11px;">Use Sample</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function enrollFromInstance(instId) {
+      if (!latestData || !latestData.instances) return;
+      const inst = latestData.instances.find(i => i.id === instId);
+      if (!inst) return;
+      const customLbl = document.getElementById('refLabelInput').value.trim();
+      const lbl = (customLbl && customLbl !== 'NewSKU') ? customLbl : inst.label;
+      const [bx1, by1, bx2, by2] = inst.bbox;
+      references.push({
+        label: lbl,
+        x1: bx1 / latestData.width,
+        y1: by1 / latestData.height,
+        x2: bx2 / latestData.width,
+        y2: by2 / latestData.height,
+        normalized: true,
+      });
+      renderRefChips();
+      renderDrawCanvas();
+      document.getElementById('studioNotice').textContent = `Added 1-shot sample "${lbl}" from #${inst.id}. Click Run 1-Shot Match when ready.`;
+    }
+
+    function renderRefChips() {
+      const box = document.getElementById('refChips');
+      box.innerHTML = references.map((r, i) => `
+        <span class="chip">
+          <span>Sample: <strong>${r.label}</strong></span>
+          <button onclick="removeRef(${i})">x</button>
+        </span>
+      `).join('');
+    }
+    function setRefPreset(lbl) {
+      document.getElementById('refLabelInput').value = lbl;
+      setTab('draw');
+      document.getElementById('studioNotice').textContent = `Drag a rectangle over one "${lbl}" item on the canvas above, then click Run 1-Shot Match.`;
+    }
+
+    function removeRef(idx) {
+      references.splice(idx, 1);
+      renderRefChips();
+      renderDrawCanvas();
+    }
+    function clearRefs() {
+      references = [];
+      renderRefChips();
+      renderDrawCanvas();
+    }
+
+    function renderDrawCanvas() {
+      const c = document.getElementById('drawCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (rawImageObj.complete) ctx.drawImage(rawImageObj, 0, 0, c.width, c.height);
+
+      references.forEach(r => {
+        const x1 = r.x1 * c.width, y1 = r.y1 * c.height;
+        const w = (r.x2 - r.x1) * c.width, h = (r.y2 - r.y1) * c.height;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x1, y1, w, h);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x1, Math.max(0, y1 - 22), 110, 22);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(r.label, x1 + 6, Math.max(15, y1 - 6));
+      });
+
+      if (dragStart && dragCurr) {
+        const x = Math.min(dragStart[0], dragCurr[0]) * c.width;
+        const y = Math.min(dragStart[1], dragCurr[1]) * c.height;
+        const w = Math.abs(dragCurr[0] - dragStart[0]) * c.width;
+        const h = Math.abs(dragCurr[1] - dragStart[1]) * c.height;
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([]);
+      }
+    }
+
+    const dc = document.getElementById('drawCanvas');
+    function normPt(evt) {
+      const r = dc.getBoundingClientRect();
+      return [
+        Math.min(1, Math.max(0, (evt.clientX - r.left) / r.width)),
+        Math.min(1, Math.max(0, (evt.clientY - r.top) / r.height)),
+      ];
+    }
+    dc.addEventListener('mousedown', (evt) => { dragStart = normPt(evt); dragCurr = dragStart; });
+    dc.addEventListener('mousemove', (evt) => { if (!dragStart) return; dragCurr = normPt(evt); renderDrawCanvas(); });
+    window.addEventListener('mouseup', () => {
+      if (!dragStart || !dragCurr) return;
+      const x1 = Math.min(dragStart[0], dragCurr[0]);
+      const y1 = Math.min(dragStart[1], dragCurr[1]);
+      const x2 = Math.max(dragStart[0], dragCurr[0]);
+      const y2 = Math.max(dragStart[1], dragCurr[1]);
+      if ((x2 - x1) > 0.015 && (y2 - y1) > 0.015) {
+        const label = document.getElementById('refLabelInput').value.trim() || 'NewSKU';
+        references.push({ label, x1, y1, x2, y2, normalized: true });
+        renderRefChips();
+      }
+      dragStart = null;
+      dragCurr = null;
+      renderDrawCanvas();
+    });
+
+    async function runAnalysis(mode = 'auto') {
+      if (mode === 'one_shot' && references.length === 0) {
+        setTab('draw');
+        document.getElementById('studioNotice').textContent = 'Draw at least 1 sample box on the photo first, or click Auto-Discover.';
+        return;
+      }
+      document.getElementById('studioNotice').textContent = 'Analyzing with pure classical CV...';
+      const payload = {
+        mode,
+        feature_profile: document.getElementById('featureProfile').value,
+        expected_classes: parseInt(document.getElementById('expectedClasses').value || '0', 10),
+        one_shot_threshold: parseFloat(document.getElementById('matchThresh').value || '0.58'),
+        auto_semantic_hints: document.getElementById('semanticHints').checked,
+        refine_with_grabcut: document.getElementById('useGrabcut').checked,
+        references: mode === 'unsupervised' ? [] : references,
+      };
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      renderResponse(data);
+      document.getElementById('studioNotice').textContent = `Completed (${data.mode_used}) in ${data.elapsed_ms.toFixed(1)} ms.`;
+      setTab('annotated');
+    }
+
+    async function loadDemo() {
+      references = [];
+      renderRefChips();
+      const res = await fetch('/api/load_demo', { method: 'POST' });
+      renderResponse(await res.json());
+      setTab('annotated');
+    }
+
+    async function uploadPhoto(input) {
+      if (!input.files || !input.files[0]) return;
+      references = [];
+      renderRefChips();
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      const res = await fetch('/api/upload_image', { method: 'POST', body: fd });
+      renderResponse(await res.json());
+      setTab('annotated');
+    }
+
+    function downloadJson() {
+      if (!latestData) return;
+      const clean = { ...latestData };
+      delete clean.raw_image;
+      delete clean.annotated_image;
+      delete clean.mask_image;
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'guardex_task2_report.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    runAnalysis('auto');
+  </script>
+</body>
+</html>

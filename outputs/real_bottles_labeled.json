@@ -1,0 +1,171 @@
+{
+  "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\real_factory_bottles.jpg",
+  "mode_used": "unsupervised classical discovery",
+  "elapsed_ms": 775.01,
+  "total_found": 8,
+  "class_counts": {
+    "SKU-A": 8
+  },
+  "instances": [
+    {
+      "id": 1,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        8,
+        49,
+        69,
+        138
+      ],
+      "color_score": 0.907,
+      "texture_score": 0.657,
+      "shape_score": 0.631,
+      "lab_ab_med": [
+        -21.0,
+        29.0
+      ],
+      "circularity": 0.343,
+      "roughness": 0.35
+    },
+    {
+      "id": 2,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        74,
+        111,
+        109,
+        154
+      ],
+      "color_score": 0.965,
+      "texture_score": 0.771,
+      "shape_score": 0.507,
+      "lab_ab_med": [
+        -20.0,
+        25.0
+      ],
+      "circularity": 0.598,
+      "roughness": 0.6
+    },
+    {
+      "id": 3,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        367,
+        40,
+        418,
+        109
+      ],
+      "color_score": 0.953,
+      "texture_score": 0.953,
+      "shape_score": 0.703,
+      "lab_ab_med": [
+        -23.0,
+        29.0
+      ],
+      "circularity": 0.281,
+      "roughness": 1.25
+    },
+    {
+      "id": 4,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        302,
+        1,
+        369,
+        64
+      ],
+      "color_score": 0.335,
+      "texture_score": 0.654,
+      "shape_score": 0.656,
+      "lab_ab_med": [
+        0.0,
+        16.0
+      ],
+      "circularity": 0.319,
+      "roughness": 3.2
+    },
+    {
+      "id": 5,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        355,
+        92,
+        400,
+        148
+      ],
+      "color_score": 0.975,
+      "texture_score": 0.876,
+      "shape_score": 0.927,
+      "lab_ab_med": [
+        -22.0,
+        28.0
+      ],
+      "circularity": 0.378,
+      "roughness": 0.85
+    },
+    {
+      "id": 6,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        340,
+        97,
+        374,
+        146
+      ],
+      "color_score": 1.0,
+      "texture_score": 1.0,
+      "shape_score": 1.0,
+      "lab_ab_med": [
+        -21.0,
+        27.0
+      ],
+      "circularity": 0.38,
+      "roughness": 1.15
+    },
+    {
+      "id": 7,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        384,
+        97,
+        447,
+        142
+      ],
+      "color_score": 0.98,
+      "texture_score": 0.84,
+      "shape_score": 0.717,
+      "lab_ab_med": [
+        -22.0,
+        27.0
+      ],
+      "circularity": 0.344,
+      "roughness": 0.75
+    },
+    {
+      "id": 8,
+      "label": "SKU-A",
+      "confidence": 0.95,
+      "bbox": [
+        357,
+        167,
+        475,
+        200
+      ],
+      "color_score": 0.519,
+      "texture_score": 0.624,
+      "shape_score": 0.459,
+      "lab_ab_med": [
+        -7.0,
+        19.0
+      ],
+      "circularity": 0.253,
+      "roughness": 6.65
+    }
+  ]
+}
