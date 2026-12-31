@@ -1,1 +1,1 @@
-"""Pure classical computer vision modules for Task 2."""
+"""Pure classical computer vision modules."""

@@ -1,5 +1,5 @@
 {
-  "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\real_factory_bottles.jpg",
+  "image": "sample_data\\real_factory_bottles.jpg",
   "mode_used": "unsupervised classical discovery",
   "elapsed_ms": 775.01,
   "total_found": 8,

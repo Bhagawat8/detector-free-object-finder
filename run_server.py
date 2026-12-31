@@ -1,31 +1,31 @@
-"""FastAPI Interactive Studio for Guardex Detector-Free New-SKU Finder (Task 2)."""
+"""FastAPI Interactive Studio for EdgeVision Detector-Free New-SKU Finder."""
 
 from __future__ import annotations
 
 import argparse
 import base64
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Literal
 
 import cv2
+import numpy as np
+import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, Response
-import numpy as np
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
-import uvicorn
 
 TASK2_ROOT = Path(__file__).resolve().parent
 if __package__:
     from .src.config import FinderConfig, load_config
-    from .src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
+    from .src.pipeline import ReferenceBoxSpec, ZeroShotFinder
     from .src.synthetic_photo import generate_apples_oranges_photo
 else:
     if str(TASK2_ROOT) not in sys.path:
         sys.path.insert(0, str(TASK2_ROOT))
     from src.config import FinderConfig, load_config
-    from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
+    from src.pipeline import ReferenceBoxSpec, ZeroShotFinder
     from src.synthetic_photo import generate_apples_oranges_photo
 
 
@@ -106,7 +106,7 @@ _STUDIO_PRESETS: dict[str, dict] = {
 
 
 class ZeroShotStudioState:
-    """Holds current active image and analysis outputs for Task 2 Web Studio."""
+    """Holds current active image and analysis outputs Web Studio."""
 
     def __init__(self, config_path: Path) -> None:
         self.config: FinderConfig = load_config(config_path)
@@ -192,7 +192,7 @@ class ZeroShotStudioState:
             else:
                 ref_specs.append(ReferenceBoxSpec(label=r.label, bbox_orig=(bx1, by1, bx2, by2)))
 
-        finder = GuardexZeroShotFinder(cfg)
+        finder = ZeroShotFinder(cfg)
         result = finder.find(img, reference_boxes=ref_specs, bg_boxes_orig=bg_specs or None)
         self.last_annotated_bgr = result.annotated_bgr
 
@@ -228,7 +228,7 @@ class ZeroShotStudioState:
 def create_app(config_path: Path | None = None) -> FastAPI:
     cfg_p = config_path or (TASK2_ROOT / "config.json")
     state = ZeroShotStudioState(cfg_p)
-    app = FastAPI(title="Guardex Detector-Free New-SKU Finder (Task 2)")
+    app = FastAPI(title="EdgeVision Detector-Free New-SKU Finder")
     app.state.studio = state
 
     @app.get("/", response_class=HTMLResponse)
@@ -250,12 +250,12 @@ def create_app(config_path: Path | None = None) -> FastAPI:
         return res
 
     @app.post("/api/upload_image")
-    async def upload_image(file: UploadFile = File(...)):
+    async def upload_image(file: UploadFile = File(...)):  # noqa: B008
         raw = await file.read()
         try:
             img = _decode_image_bytes(raw)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}")
+            raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}") from exc
         state.current_image_bgr = img
         state.current_image_name = Path(file.filename or "uploaded.jpg").name
         return state.analyze(AnalyzeRequest())
@@ -274,7 +274,7 @@ def create_app(config_path: Path | None = None) -> FastAPI:
         return Response(
             content=buf.tobytes(),
             media_type="image/png",
-            headers={"Content-Disposition": "attachment; filename=guardex_classical_result.png"},
+            headers={"Content-Disposition": "attachment; filename=classical_result.png"},
         )
 
     return app
@@ -284,7 +284,7 @@ app = create_app()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Guardex Detector-Free Finder Web Studio (Task 2)")
+    parser = argparse.ArgumentParser(description="EdgeVision Detector-Free Finder Web Studio")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8002)
     parser.add_argument("--config", default=str(TASK2_ROOT / "config.json"))

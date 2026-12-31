@@ -1,4 +1,4 @@
-"""Configuration schema for Guardex Detector-Free New-SKU Finder (Task 2)."""
+"""Configuration schema for EdgeVision Detector-Free New-SKU Finder."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class MatcherConfig(BaseModel):
 
 
 class FinderConfig(BaseModel):
-    """Top-level configuration for Guardex Detector-Free Finder."""
+    """Top-level configuration for EdgeVision Detector-Free Finder."""
 
     default_image: str = "sample_data/demo_apples_oranges.jpg"
     search: SearchConfig = Field(default_factory=SearchConfig)

@@ -1,10 +1,10 @@
-"""Main Guardex Detector-Free New-SKU Finder orchestrator (100% classical CV)."""
+"""Main EdgeVision Detector-Free New-SKU Finder orchestrator (100% classical CV)."""
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from dataclasses import dataclass
-import time
 
 import cv2
 import numpy as np
@@ -35,7 +35,7 @@ class ReferenceBoxSpec:
 
 @dataclass
 class FinderOutput:
-    """Full result returned by GuardexZeroShotFinder."""
+    """Full result returned by ZeroShotFinder."""
 
     mode_used: str
     elapsed_ms: float
@@ -46,7 +46,7 @@ class FinderOutput:
     mask_preview_bgr: np.ndarray
 
 
-class GuardexZeroShotFinder:
+class ZeroShotFinder:
     """Finds and labels every instance of known or newly arrived products without neural detectors."""
 
     def __init__(self, config: FinderConfig | None = None) -> None:
@@ -452,7 +452,7 @@ class GuardexZeroShotFinder:
             combined_resp = np.zeros((sh, sw), dtype=np.float32)
             eligible = False
 
-            for proto, (proto_l, proto_l_med) in zip(sized_protos, proto_l_patches):
+            for proto, (proto_l, proto_l_med) in zip(sized_protos, proto_l_patches, strict=False):
                 pw_orig, ph_orig = proto.bbox_work_size  # type: ignore[misc]
                 p_area = max(100, int(0.76 * pw_orig * ph_orig))
                 is_concave_or_long = cand.solidity < 0.86 or cand.aspect_ratio < 0.68
@@ -506,7 +506,7 @@ class GuardexZeroShotFinder:
                 loc = (resp == dil_resp) & (resp >= 0.22)
                 ys_p, xs_p = np.nonzero(loc)
                 sep_px = 0.54 * min(pw, ph)
-                for px, py in zip(xs_p, ys_p):
+                for px, py in zip(xs_p, ys_p, strict=False):
                     peaks.append((float(resp[py, px]), int(px), int(py), sep_px))
 
             if not eligible or not peaks:
@@ -515,11 +515,18 @@ class GuardexZeroShotFinder:
                 next_id += 1
                 continue
 
-            def _has_resp_valley(p1: tuple[int, int], p2: tuple[int, int]) -> bool:
-                xs = np.clip(np.round(np.linspace(p1[0], p2[0], 16)).astype(int), 0, sw - 1)
-                ys = np.clip(np.round(np.linspace(p1[1], p2[1], 16)).astype(int), 0, sh - 1)
-                prof = combined_resp[ys, xs]
-                seam_prof = seam_norm[ys, xs]
+            def _has_resp_valley(
+                p1: tuple[int, int],
+                p2: tuple[int, int],
+                _sw: int = sw,
+                _sh: int = sh,
+                _cr: np.ndarray = combined_resp,
+                _sn: np.ndarray = seam_norm,
+            ) -> bool:
+                xs = np.clip(np.round(np.linspace(p1[0], p2[0], 16)).astype(int), 0, _sw - 1)
+                ys = np.clip(np.round(np.linspace(p1[1], p2[1], 16)).astype(int), 0, _sh - 1)
+                prof = _cr[ys, xs]
+                seam_prof = _sn[ys, xs]
                 end_min = min(float(prof[0]), float(prof[-1]))
                 if end_min <= 1e-4:
                     return True
@@ -685,7 +692,7 @@ class GuardexZeroShotFinder:
                         tpl = cv2.resize(ep, (tw, th), interpolation=cv2.INTER_AREA)
                         res = cv2.matchTemplate(work_edge, tpl, cv2.TM_CCOEFF_NORMED)
                         ys_m, xs_m = np.where(res >= 0.50)
-                        for py, px in sorted(zip(ys_m, xs_m), key=lambda pt: float(res[pt[0], pt[1]]), reverse=True)[:12]:
+                        for py, px in sorted(zip(ys_m, xs_m, strict=False), key=lambda pt: float(res[pt[0], pt[1]]), reverse=True)[:12]:
                             x_e = min(ww, px + tw - 2)
                             y_e = min(wh, py + th - 2)
                             x_s, y_s = max(0, px + 2), max(0, py + 2)
@@ -867,7 +874,7 @@ class GuardexZeroShotFinder:
 
         # Header bar auto-scaled so summary never clips past right edge
         summary = " | ".join(f"{k}: {v}" for k, v in sorted(counts.items())) or "0 items found"
-        banner_txt = f"GUARDEX CLASSICAL ({mode_used}) | Total: {len(instances)} [{summary}] | {elapsed_ms:.0f} ms"
+        banner_txt = f"EDGEVISION CLASSICAL ({mode_used}) | Total: {len(instances)} [{summary}] | {elapsed_ms:.0f} ms"
         b_scale = max(0.42, min(0.62, w / 1550.0))
         while b_scale > 0.30:
             (btw, _bth), _ = cv2.getTextSize(banner_txt, cv2.FONT_HERSHEY_SIMPLEX, b_scale, 1)

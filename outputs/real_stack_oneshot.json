@@ -1,5 +1,5 @@
 {
-  "image": "C:\\Users\\dell\\Documents\\guardexAI\\task2_zero_shot_finder\\sample_data\\1280px-Stack_of_oranges_and_apples.jpg",
+  "image": "sample_data\\1280px-Stack_of_oranges_and_apples.jpg",
   "mode_used": "1-shot classical (2 ref)",
   "elapsed_ms": 1964.69,
   "total_found": 35,

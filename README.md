@@ -1,16 +1,19 @@
-# Guardex Edge — Detector-Free New-SKU Finder (Task 2)
+# EdgeVision — Detector-Free New-SKU Finder
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Bhagawat8/detector-free-object-finder/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Bhagawat8/detector-free-object-finder/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 
 Zero-training, 100% classical computer vision object finder built for newly arriving factory products where **no labeled dataset exists and no time is available to train a detector**.
 
 > **Strict Rule Compliance:** Contains **zero** neural object detectors or foundation models (no YOLO, SSD, Faster R-CNN, DETR, SAM, Grounding DINO, OWL-ViT, VLMs, PyTorch, Transformers, or ONNX). Only OpenCV, NumPy, SciPy, Pillow, and FastAPI are used (enforced automatically in `tests/test_zero_shot_finder.py`).
 >
-> **Standalone GitHub Ready:** Every source file, web studio UI asset, sample image, CI workflow, visual preview, and test required for Task 2 lives inside this folder.
+> **Standalone GitHub Ready:** Every source file, web studio UI asset, sample image, CI workflow, visual preview, and test required lives inside this folder.
 
 ## Visual Results & Interactive Web Studio
 
 | Live FastAPI Interactive Studio (`http://127.0.0.1:8002` — `419.6 ms` warm CPU) |
 |:---:|
-| ![Guardex Detector-Free Interactive Web Studio](docs/studio_live.png) |
+| ![EdgeVision Detector-Free Interactive Web Studio](docs/studio_live.png) |
 
 | Unsupervised 5+5 Pairs (`10/10` in `252.8 ms`) | 1-Shot Dense Market Stack (`37` items: `30 orange, 7 apple` in `1.22 s`) |
 |:---:|:---:|
@@ -62,11 +65,11 @@ flowchart LR
 
 ## Repository Contents
 ```text
-task2_zero_shot_finder/
+detector-free-object-finder/
 ├── .github/workflows/ci.yml                      # GitHub Actions CI: pip install, ruff check, pytest -v
 ├── config.json                                   # Search, descriptor weights & matcher thresholds
 ├── objective.txt                                 # Project specification & business constraints
-├── requirements.txt                              # Standalone Task 2 classical-only dependencies
+├── requirements.txt                              # Standalone classical-only dependencies
 ├── run_cli.py                                    # Standalone CLI for image labeling + JSON export
 ├── benchmark.py                                  # Quantitative latency & scenario accuracy benchmark
 ├── run_server.py                                 # FastAPI Interactive Web Studio
@@ -77,7 +80,7 @@ task2_zero_shot_finder/
 │   ├── region_search.py                          # Spatial LAB + border histogram + seam watershed
 │   ├── descriptors.py                            # HSV/LAB color, rotation-invariant LBP, HOG, shape
 │   ├── matcher.py                                # 1-shot multi-variant matcher & K-Means discovery
-│   ├── pipeline.py                               # GuardexZeroShotFinder, cluster splitter & renderer
+│   ├── pipeline.py                               # ZeroShotFinder, cluster splitter & renderer
 │   └── synthetic_photo.py                        # 5-apple + 5-orange touching-item generator
 ├── web/index.html                                # Interactive Studio (Use Sample, BG Swatch, Matching Focus, Draw 1-Shot, Mask preview)
 ├── tests/test_zero_shot_finder.py                # Standalone pytest suite (13 tests incl. banned-import guard)
@@ -128,7 +131,7 @@ python run_cli.py --image your_photo.jpg --feature-profile shape_texture --mode 
 ```
 
 ## Verification
-Run standalone inside `task2_zero_shot_finder/`:
+Run standalone inside `detector-free-object-finder/`:
 ```bash
 pytest -v
 python benchmark.py

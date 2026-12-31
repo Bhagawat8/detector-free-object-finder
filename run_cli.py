@@ -1,22 +1,22 @@
-"""CLI runner for Guardex Detector-Free New-SKU Finder (Task 2)."""
+"""CLI runner for EdgeVision Detector-Free New-SKU Finder."""
 
 from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import cv2
-from PIL import Image, ImageOps
 import numpy as np
+from PIL import Image, ImageOps
 
 TASK2_ROOT = Path(__file__).resolve().parent
 if str(TASK2_ROOT) not in sys.path:
     sys.path.insert(0, str(TASK2_ROOT))
 
 from src.config import load_config  # noqa: E402
-from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec  # noqa: E402
+from src.pipeline import ReferenceBoxSpec, ZeroShotFinder  # noqa: E402
 from src.synthetic_photo import generate_apples_oranges_photo  # noqa: E402
 
 
@@ -60,7 +60,7 @@ def _parse_ref_crop(spec: str) -> tuple[str, np.ndarray]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Guardex Detector-Free New-SKU Finder (Task 2 - Pure Classical CV)")
+    parser = argparse.ArgumentParser(description="EdgeVision Detector-Free New-SKU Finder (Pure Classical CV)")
     parser.add_argument("--config", default=str(TASK2_ROOT / "config.json"), help="Path to config.json")
     parser.add_argument("--image", default=None, help="Path to target photo (apples & oranges, bottles, etc.)")
     parser.add_argument("--mode", choices=["auto", "one_shot", "unsupervised"], default=None)
@@ -95,7 +95,7 @@ def main() -> int:
     img_raw = args.image or cfg.default_image
     img_path = resolve_task_path(img_raw)
     if not img_path.exists() and img_raw == "sample_data/demo_apples_oranges.jpg":
-        print(f"[Guardex] Generating demo apples & oranges photo at {img_path}...")
+        print(f"[EdgeVision] Generating demo apples & oranges photo at {img_path}...")
         generate_apples_oranges_photo(img_path)
 
     if not img_path.exists():
@@ -111,7 +111,7 @@ def main() -> int:
         if len(parts) == 4:
             bg_boxes.append((min(parts[0], parts[2]), min(parts[1], parts[3]), max(parts[0], parts[2]), max(parts[1], parts[3])))
 
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         image_bgr,
         reference_boxes=ref_boxes,
@@ -160,7 +160,7 @@ def main() -> int:
     print(f"Saved JSON report     -> {out_json_path}")
 
     if args.show:
-        cv2.imshow("Guardex Classical Finder (Task 2)", result.annotated_bgr)
+        cv2.imshow("EdgeVision Classical Finder", result.annotated_bgr)
         cv2.waitKey(0)
         cv2.destroyAllWindows()
     return 0

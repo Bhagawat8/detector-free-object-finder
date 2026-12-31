@@ -1,4 +1,4 @@
-"""Quantitative classical CV benchmark suite for Guardex Detector-Free Finder (Task 2)."""
+"""Quantitative classical CV benchmark suite for EdgeVision Detector-Free Finder."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 
 from src.config import load_config
-from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec
+from src.pipeline import ReferenceBoxSpec, ZeroShotFinder
 from src.synthetic_photo import generate_apples_oranges_photo
 
 TASK2_ROOT = Path(__file__).resolve().parent
@@ -15,7 +15,7 @@ TASK2_ROOT = Path(__file__).resolve().parent
 
 def run_benchmark() -> list[dict]:
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     results: list[dict] = []
 
     # 1. Standard 5+5 produce (Unsupervised)
@@ -92,6 +92,6 @@ def run_benchmark() -> list[dict]:
 
 
 if __name__ == "__main__":
-    print("=== Guardex Task 2 Classical CV Benchmark ===")
+    print("=== Detector-Free Finder Classical CV Benchmark ===")
     for row in run_benchmark():
         print(f"  {row['scenario']:30s} | found={row['found']:2} | exp={str(row['expected']):26s} | {row['ms']:6.1f} ms | {row['counts']}")

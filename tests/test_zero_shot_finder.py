@@ -1,13 +1,13 @@
-"""Tests for Guardex Detector-Free New-SKU Finder (Task 2 - Pure Classical CV)."""
+"""Tests for EdgeVision Detector-Free New-SKU Finder (Pure Classical CV)."""
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import cv2
-from fastapi.testclient import TestClient
 import numpy as np
+from fastapi.testclient import TestClient
 
 TASK2_ROOT = Path(__file__).resolve().parents[1]
 if str(TASK2_ROOT) not in sys.path:
@@ -15,12 +15,12 @@ if str(TASK2_ROOT) not in sys.path:
 
 from run_server import create_app  # noqa: E402
 from src.config import load_config  # noqa: E402
-from src.pipeline import GuardexZeroShotFinder, ReferenceBoxSpec  # noqa: E402
+from src.pipeline import ReferenceBoxSpec, ZeroShotFinder  # noqa: E402
 from src.synthetic_photo import _draw_textured_fruit, generate_apples_oranges_photo  # noqa: E402
 
 
 def test_no_neural_detector_dependencies() -> None:
-    """Verify Task 2 modules strictly adhere to classical CV (no YOLO/torch/transformers/onnx)."""
+    """Verify modules strictly adhere to classical CV (no YOLO/torch/transformers/onnx)."""
     src_dir = TASK2_ROOT / "src"
     banned = ["ultralytics", "torch", "torchvision", "transformers", "onnxruntime", "groundingdino", "segment_anything"]
     for py_file in src_dir.glob("*.py"):
@@ -36,7 +36,7 @@ def test_unsupervised_apples_and_oranges(tmp_path: Path) -> None:
     assert img is not None
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(img)
 
     assert result.total_found == gt["total_items"], f"Expected 10 fruits, found {result.total_found}"
@@ -55,7 +55,7 @@ def test_one_shot_reference_matching(tmp_path: Path) -> None:
     first_orange = next(i["bbox"] for i in gt["instances"] if i["label"] == "orange")
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         img,
         reference_boxes=[
@@ -80,7 +80,7 @@ def test_task2_web_studio(tmp_path: Path) -> None:
 
     r_home = client.get("/")
     assert r_home.status_code == 200
-    assert "GUARDEX EDGE" in r_home.text
+    assert "EDGEVISION" in r_home.text
 
     r_ana = client.post("/api/analyze", json={"mode": "auto", "expected_classes": 2})
     assert r_ana.status_code == 200
@@ -116,7 +116,7 @@ def test_elongated_bottles_and_uneven_lighting() -> None:
     cfg = load_config(TASK2_ROOT / "config.json")
     cfg.matcher.auto_semantic_hints = False
     cfg.matcher.expected_classes = 2
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(img)
 
     assert result.total_found == 6, f"Expected 6 intact objects, found {result.total_found}"
@@ -146,7 +146,7 @@ def test_textured_background_and_touching_same_color() -> None:
         _draw_textured_fruit(canvas, cx, cy, rx, ry, kind, rng)
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(canvas)
     assert result.total_found == 6, f"Expected 6 items on textured wood, got {result.total_found}"
     assert result.class_counts == {"apple": 3, "orange": 3}
@@ -169,7 +169,7 @@ def test_multi_color_same_sku_and_backprojection() -> None:
         _draw_textured_fruit(canvas, cx, cy, 54, 54, "orange", rng)
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         canvas,
         reference_boxes=[
@@ -195,7 +195,7 @@ def test_colorless_white_cartons_via_edge_template() -> None:
         cv2.rectangle(img, (x1 + 6, ym - 6), (x2 - 6, ym + 6), (175, 175, 175), -1)
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         img,
         reference_boxes=[ReferenceBoxSpec(label="WhiteCarton", bbox_orig=boxes[0])],
@@ -223,7 +223,7 @@ def test_mixed_color_apples_shape_texture_mode() -> None:
     cfg.matcher.feature_profile = "shape_texture"
     cfg.matcher.expected_classes = 2
     cfg.matcher.auto_semantic_hints = False
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(canvas)
 
     assert result.total_found == 9, f"Expected 9 fruits, got {result.total_found}"
@@ -239,7 +239,7 @@ def test_real_stacked_fruit_cluster_splits() -> None:
     assert img is not None
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         img,
         reference_boxes=[
@@ -279,7 +279,7 @@ def test_orb_keypoint_textured_label_and_glare_rejection() -> None:
     cv2.rectangle(canvas, (625, 240), (700, 260), (200, 202, 198), -1)
 
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(
         canvas,
         reference_boxes=[ReferenceBoxSpec(label="PrintedSKU", bbox_orig=b1)],
@@ -300,7 +300,7 @@ def test_cluttered_border_with_bg_swatch() -> None:
 
     # Supply one clean interior table swatch so estimator doesn't mistake orange perimeter for background
     cfg = load_config(TASK2_ROOT / "config.json")
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(canvas, bg_boxes_orig=[(300, 220, 440, 320)])
     assert result.total_found >= 4, f"Expected border items found using BG swatch, got {result.total_found}"
 
@@ -314,7 +314,7 @@ def test_grabcut_contour_polish_mode(tmp_path: Path) -> None:
 
     cfg = load_config(TASK2_ROOT / "config.json")
     cfg.search.refine_with_grabcut = True
-    finder = GuardexZeroShotFinder(cfg)
+    finder = ZeroShotFinder(cfg)
     result = finder.find(img)
     assert result.total_found == 10, f"Expected 10 items with GrabCut enabled, got {result.total_found}"
     assert result.class_counts == {"apple": 5, "orange": 5}

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -149,7 +149,7 @@ def match_one_shot(
         return []
 
     matches: list[MatchedInstance] = []
-    for idx, (cand, desc) in enumerate(zip(candidates, descriptors), start=1):
+    for idx, (cand, desc) in enumerate(zip(candidates, descriptors, strict=False), start=1):
         best_proto = None
         best_scores = (-1.0, 0.0, 0.0, 0.0)
         for proto in prototypes:
@@ -346,7 +346,7 @@ def discover_unsupervised(
         cluster_protos[cid] = descriptors[medoid_i]
 
     results: list[MatchedInstance] = []
-    for idx, (cand, desc, cid) in enumerate(zip(candidates, descriptors, lbl_flat), start=1):
+    for idx, (cand, desc, cid) in enumerate(zip(candidates, descriptors, lbl_flat, strict=False), start=1):
         cid_int = int(cid)
         _tot, c_s, t_s, s_s = _compare_descriptors(desc, cluster_protos[cid_int], d_cfg, m_cfg.feature_profile)
         d_own = float(np.linalg.norm(X[idx - 1] - best_centers[cid_int]))
